@@ -77,13 +77,18 @@ def main() -> None:
     activity = project / "app/src/main/java/com/hyperboost/engine/MainActivity.kt"
     activity_source = activity.read_text(encoding="utf-8")
     saveable_import = "import androidx.compose.runtime.saveable.rememberSaveable"
-    if "rememberSaveable(" in activity_source and saveable_import not in activity_source:
-        import_lines = [i for i, line in enumerate(activity_source.splitlines()) if line.startswith("import ")]
-        if not import_lines:
-            raise SystemExit("MainActivity.kt: expected imports but found none")
-        activity_lines = activity_source.splitlines()
-        activity_lines.insert(import_lines[-1] + 1, saveable_import)
-        activity.write_text("\n".join(activity_lines) + "\n", encoding="utf-8")
+    wrong_saveable_import = "import androidx.compose.runtime.rememberSaveable"
+    if "rememberSaveable(" in activity_source:
+        if wrong_saveable_import in activity_source:
+            activity_source = activity_source.replace(wrong_saveable_import, saveable_import)
+        elif saveable_import not in activity_source:
+            import_lines = [i for i, line in enumerate(activity_source.splitlines()) if line.startswith("import ")]
+            if not import_lines:
+                raise SystemExit("MainActivity.kt: expected imports but found none")
+            activity_lines = activity_source.splitlines()
+            activity_lines.insert(import_lines[-1] + 1, saveable_import)
+            activity_source = "\n".join(activity_lines) + "\n"
+        activity.write_text(activity_source, encoding="utf-8")
 
     # Rename the launcher/app labels while preserving package ID and upgrade compatibility.
     strings = project / "app/src/main/res/values/strings.xml"
