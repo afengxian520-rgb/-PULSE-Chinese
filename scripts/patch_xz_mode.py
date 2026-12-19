@@ -51,8 +51,9 @@ def main() -> None:
                 id.startsWith("global/") || id.startsWith("system/") || id.startsWith("secure/") ->
                     restoreSetting(id.substringBefore('/'), id.substringAfter('/'), deleteIfNoSnapshot = false)
 '''
+    source = replace_once(source, old_block, new_block, "restoreAllDefaults backup-key guard")
     source = replace_once(
-        engine.read_text(encoding="utf-8"),
+        source,
         '''    suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> =
         (if (enable) runAll(
             "SurfaceFlinger instant buffer latching enabled.",
