@@ -392,6 +392,177 @@ def main() -> None:
         "make SurfaceFlinger UI control restore-only",
     )
 
+    # Keep only genuinely per-app game controls in game sessions. Refresh-rate locks are
+    # display-wide, so a game profile must never use them.
+    vm_source = replace_once(
+        vm_source,
+        '''            // Clamp to what the panel really supports instead of requesting a rate it doesn't have.
+            // Never lock display-wide refresh for one game. Android's peak/min refresh
+            // settings affect every app, including video playback. Game Mode below is per-app.
+            // Do not change the global graphics backend when a game is detected.
+            // Vulkan remains an explicit manual option, never an automatic profile side effect.
+''',
+        '''            // Android Game Mode and the doze allowlist below are scoped to this game package.
+            // No global renderer or display refresh setting is changed for a game session.
+''',
+        "clarify app-scoped game profile",
+    )
+    view_model.write_text(vm_source, encoding="utf-8")
+
+    # The Quick Settings tile has its own XZ implementation; keep it in parity with the app.
+    quick_boost = project / "app/src/main/java/com/hyperboost/engine/services/QuickBoostService.kt"
+    quick_source = quick_boost.read_text(encoding="utf-8")
+    quick_source = quick_source.replace(
+        "import com.hyperboost.engine.core.RefreshRatePolicy\n", ""
+    ).replace(
+        "import com.hyperboost.engine.telemetry.TelemetryHub\n", ""
+    )
+    quick_source = replace_once(
+        quick_source,
+        '''                step("Vulkan") { engine.forceVulkanRenderer(true) }
+                step("Animations") { engine.setWindowAnimationScale(0f) }
+                step("Touch") { engine.setTouchLatencyBoost(true) }
+                step("Wi-Fi") { engine.setWifiGamingOptimization(true) }
+                step("SurfaceFlinger") { engine.setSurfaceFlingerLowLatency(true) }
+                step("Fixed performance") { engine.setFixedPerformanceMode(true) }
+                // Do not alter Android's phantom-process cap as part of one-tap XZ.
+                step("Battery Saver") { engine.setBatteryThrottlingOff(true) }
+
+                val xzPrefs = getSharedPreferences("hyperboost_xz_mode", MODE_PRIVATE)
+                val availableRates = TelemetryHub.get(this@QuickBoostService).supportedRefreshRates()
+                val hz = if (xzPrefs.getBoolean("global_high_refresh_active", false)) {
+                    RefreshRatePolicy.preferredGlobalRate(availableRates, 120)
+                } else {
+                    availableRates.maxOrNull() ?: 60
+                }
+                engine.lockRefreshRate(hz.toFloat())
+''',
+        '''                // Global renderer/compositor and display-refresh overrides are deliberately
+                // excluded; they affect video apps as well as games.
+                step("Animations") { engine.setWindowAnimationScale(0f) }
+                step("Touch") { engine.setTouchLatencyBoost(true) }
+                step("Wi-Fi") { engine.setWifiGamingOptimization(true) }
+                step("Fixed performance") { engine.setFixedPerformanceMode(true) }
+                // Do not alter Android's phantom-process cap as part of one-tap XZ.
+                step("Battery Saver") { engine.setBatteryThrottlingOff(true) }
+
+                val xzPrefs = getSharedPreferences("hyperboost_xz_mode", MODE_PRIVATE)
+                // Preserve the system's adaptive refresh-rate policy.
+''',
+        "isolate Quick Settings XZ from global graphics and refresh settings",
+    )
+    quick_source = replace_once(
+        quick_source,
+        '''                    listOf(
+                        it.touchBoost, it.zeroAnimations, it.vulkan, it.surfaceFlingerLatch,
+                        it.fixedPerformanceMode, it.batterySaverOff, it.wifiGaming
+                    ).count { active -> active }
+''',
+        '''                    listOf(
+                        it.touchBoost, it.zeroAnimations, it.fixedPerformanceMode,
+                        it.batterySaverOff, it.wifiGaming
+                    ).count { active -> active }
+''',
+        "count only video-safe Quick Settings XZ modules",
+    )
+    quick_source = replace_once(
+        quick_source,
+        '"XZ Mode applied: $verified/7 verified"',
+        '"XZ Mode applied: $verified/5 verified"',
+        "update Quick Settings XZ module total",
+    )
+    quick_boost.write_text(quick_source, encoding="utf-8")
+
+    # Remove the global graphics experiment switches from the dashboard; show a clear
+    # compatibility note instead. The underlying engine methods are restore-only.
+    dashboard = project / "app/src/main/java/com/hyperboost/engine/ui/DashboardScreen.kt"
+    dashboard_source = dashboard.read_text(encoding="utf-8")
+    for old_decl in (
+        "    val isVulkanActive by viewModel.isVulkanActive.collectAsState()\n",
+        "    val isSurfaceFlingerUncapped by viewModel.isSurfaceFlingerUncapped.collectAsState()\n",
+    ):
+        if dashboard_source.count(old_decl) != 1:
+            raise SystemExit("DashboardScreen: expected one graphics toggle state declaration")
+        dashboard_source = dashboard_source.replace(old_decl, "", 1)
+    dashboard_source = replace_once(
+        dashboard_source,
+        '''                            isVulkanActive = isVulkanActive,
+                            onToggleVulkan = { viewModel.toggleVulkan() },
+                            isSurfaceFlingerUncapped = isSurfaceFlingerUncapped,
+                            onToggleSurfaceFlinger = { viewModel.toggleSurfaceFlingerLatency() },
+''',
+        "",
+        "remove global graphics toggles from dashboard call",
+    )
+    dashboard_source = replace_once(
+        dashboard_source,
+        '''    isVulkanActive: Boolean,
+    onToggleVulkan: () -> Unit,
+    isSurfaceFlingerUncapped: Boolean,
+    onToggleSurfaceFlinger: () -> Unit,
+''',
+        "",
+        "remove global graphics toggle parameters",
+    )
+    dashboard_source = replace_once(
+        dashboard_source,
+        '''        isWifiGamingActive,
+        isVulkanActive,
+        isSurfaceFlingerUncapped
+    ).count { it }
+''',
+        '''        isWifiGamingActive
+    ).count { it }
+''',
+        "count only app-safe dashboard modules",
+    )
+    dashboard_source = replace_once(
+        dashboard_source,
+        '            trailing = "$activeCount/5 active"',
+        '            trailing = "$activeCount/3 active"',
+        "update dashboard module total",
+    )
+    dashboard_source = replace_once(
+        dashboard_source,
+        '''        // 4. Force Vulkan GPU Engine Card
+        EasyToggleCard(
+            title = "Force Vulkan GPU Pipeline",
+            description = "Requests Vulkan for supported Android UI/compositor paths; 3D games still choose their own graphics API.",
+            icon = Icons.Default.Layers,
+            isActive = isVulkanActive,
+            onToggle = onToggleVulkan,
+            tag = "toggle_vulkan"
+        )
+
+        // 5. SurfaceFlinger Uncapped Latching Card
+        EasyToggleCard(
+            title = "SurfaceFlinger Instant Latch",
+            description = "Unsignaled buffer submission eliminates compositor queue latency",
+            icon = Icons.Default.Timeline,
+            isActive = isSurfaceFlingerUncapped,
+            onToggle = onToggleSurfaceFlinger,
+            tag = "toggle_surfaceflinger"
+        )
+''',
+        '''        HbCard(contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    "Video-safe graphics isolation",
+                    style = MaterialTheme.typography.titleMedium,
+                    color = TextPrimary
+                )
+                Text(
+                    "Global Vulkan and SurfaceFlinger overrides are disabled because they affect the whole display pipeline, including video players. Game optimization uses app-scoped Android Game Mode instead.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+            }
+        }
+''',
+        "replace global graphics switches with video compatibility notice",
+    )
+    dashboard.write_text(dashboard_source, encoding="utf-8")
+
     view_model.write_text(vm_source, encoding="utf-8")
 
     # The hosted Android runner exposes the stable API 36 platform, while this source
