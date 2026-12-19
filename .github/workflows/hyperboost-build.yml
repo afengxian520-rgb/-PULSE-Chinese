@@ -39,7 +39,7 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Install Android SDK packages
+      - name: Install Android SDK packages (runner image)
         shell: bash
         run: |
           set -euo pipefail
