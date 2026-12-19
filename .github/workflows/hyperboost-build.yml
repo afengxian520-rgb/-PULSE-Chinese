@@ -55,7 +55,7 @@ jobs:
           SDK_LICENSE_EXIT=${PIPESTATUS[1]}
           set -o pipefail
           test "$SDK_LICENSE_EXIT" -eq 0
-          sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37" "build-tools;36.0.0"
           sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 
       - name: Extract source archive
@@ -71,6 +71,24 @@ jobs:
           test -s "$PROJECT_DIR/gradlew"
           test -s "$PROJECT_DIR/app/build.gradle.kts"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
+
+      - name: Apply XZ Mode source, backup, and icon patch
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_xz_mode.py "$PROJECT_DIR" "$GITHUB_WORKSPACE/assets/xz-mode-icon.webp"
+
+      - name: Package patched source archive
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/hyperboost-dist"
+          cd "$PROJECT_DIR"
+          zip -q -r "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-patched-source.zip" .
 
       - name: Export source files for repair review
         shell: bash
@@ -124,7 +142,7 @@ jobs:
           apk="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n1)"
           test -n "$apk"
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
-          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/HyperBoost-XZ-Mode-debug.apk"
+          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
           sha256sum HyperBoost-XZ-Mode-debug.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
@@ -132,7 +150,7 @@ jobs:
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: HyperBoost-XZ-Mode-debug-APK
+          name: XZ-Mode-debug-APK
           path: |
             ${{ runner.temp }}/hyperboost-dist/HyperBoost-XZ-Mode-debug.apk
             ${{ runner.temp }}/hyperboost-dist/SHA256SUMS.txt
