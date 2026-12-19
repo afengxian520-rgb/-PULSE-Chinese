@@ -144,7 +144,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
-          sha256sum HyperBoost-XZ-Mode-debug.apk > SHA256SUMS.txt
+          sha256sum XZ-Mode-debug.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload installable debug APK
@@ -152,8 +152,9 @@ jobs:
         with:
           name: XZ-Mode-debug-APK
           path: |
-            ${{ runner.temp }}/hyperboost-dist/HyperBoost-XZ-Mode-debug.apk
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-debug.apk
             ${{ runner.temp }}/hyperboost-dist/SHA256SUMS.txt
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-patched-source.zip
           if-no-files-found: error
           retention-days: 14
 
