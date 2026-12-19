@@ -1112,11 +1112,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyGameProfile(game: GameProfile) {
         viewModelScope.launch {
             val results = mutableListOf<String>()
-            // Clamp to what the panel really supports instead of requesting a rate it doesn't have.
-            // Never lock display-wide refresh for one game. Android's peak/min refresh
-            // settings affect every app, including video playback. Game Mode below is per-app.
-            // Do not change the global graphics backend when a game is detected.
-            // Vulkan remains an explicit manual option, never an automatic profile side effect.
+            // Android Game Mode and the doze allowlist below are scoped to this game package.
+            // No global renderer or display refresh setting is changed for a game session.
             val requestedGameMode = if (_isSnapdragonProfileActive.value) "performance" else game.gameMode
             performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
                 .onFailure { results += "game mode: ${it.message}" }
