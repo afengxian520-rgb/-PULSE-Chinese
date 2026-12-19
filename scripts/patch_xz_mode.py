@@ -170,10 +170,8 @@ def main() -> None:
     )
     engine.write_text(source, encoding="utf-8")
 
-    # Keep global graphics/compositor experiments out of the one-tap preset. Forcing the
-    # system RenderEngine to Vulkan and allowing SurfaceFlinger to latch unsignaled buffers
-    # can produce video artifacts on some vendor display stacks. Their explicit manual
-    # toggles remain available for users who want to test them separately.
+    # Global renderer/compositor overrides are blocked because they cannot be safely
+    # isolated to one app and can interfere with video playback across the device.
     view_model = project / "app/src/main/java/com/hyperboost/engine/ui/MainViewModel.kt"
     vm_source = view_model.read_text(encoding="utf-8")
     vm_source = replace_once(
@@ -300,7 +298,7 @@ def main() -> None:
                 .filter { it <= targetHz }.maxOrNull() ?: maxRefreshRate
             performanceEngine.lockRefreshRate(hz.toFloat())
                 .onSuccess { profileLockedRefresh = true; _selectedRefreshRate.value = hz }
-                .onFailure { results += "refresh: \${it.message}" }
+                .onFailure { results += "refresh: ${it.message}" }
 ''',
         '''            // Never lock display-wide refresh for one game. Android's peak/min refresh
             // settings affect every app, including video playback. Game Mode below is per-app.
@@ -319,7 +317,7 @@ def main() -> None:
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Vulkan error: \${e.message}")
+                _userFeedbackMessage.emit("Vulkan error: ${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -340,7 +338,7 @@ def main() -> None:
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Vulkan 恢复失败：\${e.message}")
+                _userFeedbackMessage.emit("Vulkan 恢复失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -362,7 +360,7 @@ def main() -> None:
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("SurfaceFlinger error: \${e.message}")
+                _userFeedbackMessage.emit("SurfaceFlinger error: ${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -383,7 +381,7 @@ def main() -> None:
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("SurfaceFlinger 恢复失败：\${e.message}")
+                _userFeedbackMessage.emit("SurfaceFlinger 恢复失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -468,8 +466,8 @@ def main() -> None:
     print("- restoreAllDefaults now skips bucket/original backup metadata")
     print("- launcher, quick settings, and accessibility labels renamed to XZ模式")
     print("- adaptive launcher icon updated from the supplied image")
-    print("- one-tap XZ excludes global Vulkan / SurfaceFlinger overrides and preserves adaptive refresh")
-    print("- game auto-profiles no longer force the global Vulkan renderer")
+    print("- global Vulkan and SurfaceFlinger overrides are blocked at the engine boundary")
+    print("- game profiles use per-app Game Mode only; no global renderer or refresh-rate lock")
 
 
 if __name__ == "__main__":
