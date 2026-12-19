@@ -50,7 +50,11 @@ jobs:
             test -n "$SDKMANAGER"
             export PATH="$(dirname "$SDKMANAGER"):$ANDROID_HOME/platform-tools:$PATH"
           fi
+          set +o pipefail
           yes | sdkmanager --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          SDK_LICENSE_EXIT=${PIPESTATUS[1]}
+          set -o pipefail
+          test "$SDK_LICENSE_EXIT" -eq 0
           sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
           sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 
