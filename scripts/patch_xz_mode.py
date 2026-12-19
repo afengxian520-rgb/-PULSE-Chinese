@@ -92,12 +92,12 @@ def main() -> None:
     for name in ("ic_launcher.xml", "ic_launcher_round.xml"):
         path = icon_xml_dir / name
         xml = path.read_text(encoding="utf-8")
-        xml = replace_once(
-            xml,
-            '@drawable/ic_launcher_foreground',
-            '@drawable/xz_mode_icon',
-            f"{name} foreground",
-        )
+        old_foreground = '@drawable/ic_launcher_foreground'
+        count = xml.count(old_foreground)
+        if count < 1:
+            raise SystemExit(f"{name}: launcher foreground reference not found")
+        # Both the adaptive foreground and monochrome layer intentionally use the new image.
+        xml = xml.replace(old_foreground, '@drawable/xz_mode_icon')
         path.write_text(xml, encoding="utf-8")
 
     print("XZ Mode patch applied:")
