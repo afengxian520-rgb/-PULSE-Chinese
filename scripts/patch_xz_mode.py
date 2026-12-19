@@ -552,7 +552,7 @@ def main() -> None:
                     color = TextPrimary
                 )
                 Text(
-                    "Global Vulkan and SurfaceFlinger overrides are disabled because they affect the whole display pipeline, including video players. Game optimization uses app-scoped Android Game Mode instead.",
+                    "Global Vulkan and SurfaceFlinger overrides are disabled because they affect the whole display pipeline, including video players. Automatic game profiles use per-app Android Game Mode and Doze allowlisting; XZ's general touch, animation, Wi-Fi and power controls remain system-wide.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -637,8 +637,9 @@ def main() -> None:
     print("- restoreAllDefaults now skips bucket/original backup metadata")
     print("- launcher, quick settings, and accessibility labels renamed to XZ模式")
     print("- adaptive launcher icon updated from the supplied image")
-    print("- global Vulkan and SurfaceFlinger overrides are blocked at the engine boundary")
-    print("- game profiles use per-app Game Mode only; no global renderer or refresh-rate lock")
+    print("- global graphics overrides are blocked; old renderer/compositor snapshots are restored")
+    print("- game profiles and Quick Settings XZ do not set global graphics or refresh-rate overrides")
+    print("- dashboard replaces global graphics toggles with a video-compatibility notice")
 
 
 if __name__ == "__main__":
