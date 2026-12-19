@@ -232,6 +232,111 @@ def main() -> None:
 ''',
         "migrate old global graphics overrides on Shizuku authorization",
     )
+    vm_source = replace_once(
+        vm_source,
+        '''            val targetHz = when {
+                _isGlobalHighRefreshActive.value -> globalHighRefreshTargetHz()
+                _isSnapdragonProfileActive.value -> maxRefreshRate
+                else -> game.targetRefreshRate
+            }
+            val hz = _supportedRefreshRates.value
+                .filter { it <= targetHz }.maxOrNull() ?: maxRefreshRate
+            performanceEngine.lockRefreshRate(hz.toFloat())
+                .onSuccess { profileLockedRefresh = true; _selectedRefreshRate.value = hz }
+                .onFailure { results += "refresh: \${it.message}" }
+''',
+        '''            // Never lock display-wide refresh for one game. Android's peak/min refresh
+            // settings affect every app, including video playback. Game Mode below is per-app.
+''',
+        "remove global refresh lock from game profile",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''    fun toggleVulkan() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val next = !_isVulkanActive.value
+            try {
+                val res = performanceEngine.forceVulkanRenderer(next).getOrThrow()
+                _isVulkanActive.value = next
+                _userFeedbackMessage.emit(res)
+                reconcileEngineState()
+            } catch (e: Exception) {
+                _userFeedbackMessage.emit("Vulkan error: \${e.message}")
+                reconcileEngineState()
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+''',
+        '''    fun toggleVulkan() {
+        viewModelScope.launch {
+            if (!_isVulkanActive.value) {
+                _userFeedbackMessage.emit("全局 Vulkan 强制已隔离停用，避免干扰视频播放。")
+                return@launch
+            }
+            _isBusy.value = true
+            try {
+                val res = performanceEngine.forceVulkanRenderer(false).getOrThrow()
+                _isVulkanActive.value = false
+                _userFeedbackMessage.emit(res)
+                reconcileEngineState()
+            } catch (e: Exception) {
+                _userFeedbackMessage.emit("Vulkan 恢复失败：\${e.message}")
+                reconcileEngineState()
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+''',
+        "make Vulkan UI control restore-only",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''    fun toggleSurfaceFlingerLatency() {
+        viewModelScope.launch {
+            _isBusy.value = true
+            val next = !_isSurfaceFlingerUncapped.value
+            try {
+                val res = performanceEngine.setSurfaceFlingerLowLatency(next).getOrThrow()
+                _isSurfaceFlingerUncapped.value = next
+                _userFeedbackMessage.emit(res)
+                reconcileEngineState()
+            } catch (e: Exception) {
+                _userFeedbackMessage.emit("SurfaceFlinger error: \${e.message}")
+                reconcileEngineState()
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+''',
+        '''    fun toggleSurfaceFlingerLatency() {
+        viewModelScope.launch {
+            if (!_isSurfaceFlingerUncapped.value) {
+                _userFeedbackMessage.emit("SurfaceFlinger 实验性缓冲区设置已隔离停用，避免视频合成异常。")
+                return@launch
+            }
+            _isBusy.value = true
+            try {
+                val res = performanceEngine.setSurfaceFlingerLowLatency(false).getOrThrow()
+                _isSurfaceFlingerUncapped.value = false
+                _userFeedbackMessage.emit(res)
+                reconcileEngineState()
+            } catch (e: Exception) {
+                _userFeedbackMessage.emit("SurfaceFlinger 恢复失败：\${e.message}")
+                reconcileEngineState()
+            } finally {
+                _isBusy.value = false
+            }
+        }
+    }
+''',
+        "make SurfaceFlinger UI control restore-only",
+    )
+
     view_model.write_text(vm_source, encoding="utf-8")
 
     # The hosted Android runner exposes the stable API 36 platform, while this source
