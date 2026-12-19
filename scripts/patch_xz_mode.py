@@ -78,7 +78,7 @@ def main() -> None:
     activity_source = activity.read_text(encoding="utf-8")
     saveable_import = "import androidx.compose.runtime.saveable.rememberSaveable"
     wrong_saveable_import = "import androidx.compose.runtime.rememberSaveable"
-    if "rememberSaveable(" in activity_source:
+    if re.search(r"\\brememberSaveable\\b", activity_source):
         if wrong_saveable_import in activity_source:
             activity_source = activity_source.replace(wrong_saveable_import, saveable_import)
         elif saveable_import not in activity_source:
@@ -88,6 +88,8 @@ def main() -> None:
             activity_lines = activity_source.splitlines()
             activity_lines.insert(import_lines[-1] + 1, saveable_import)
             activity_source = "\n".join(activity_lines) + "\n"
+        if wrong_saveable_import in activity_source:
+            raise SystemExit("MainActivity.kt: incorrect rememberSaveable import remains")
         activity.write_text(activity_source, encoding="utf-8")
 
     # Rename the launcher/app labels while preserving package ID and upgrade compatibility.
