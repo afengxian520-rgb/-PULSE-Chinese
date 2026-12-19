@@ -119,7 +119,7 @@ def main() -> None:
         '''            if (game.forceVulkan) {
                 performanceEngine.forceVulkanRenderer(true)
                     .onSuccess { _isVulkanActive.value = true }
-                    .onFailure { results += "vulkan: \${it.message}" }
+                    .onFailure { results += "vulkan: ${it.message}" }
             }
 ''',
         '''            // Do not change the global graphics backend when a game is detected.
@@ -136,7 +136,7 @@ def main() -> None:
     vm_source = replace_once(
         vm_source,
         '''        performanceEngine.lockRefreshRate(_selectedRefreshRate.value.toFloat())
-            .onFailure { failures += "Refresh rate: \${it.message}" }
+            .onFailure { failures += "Refresh rate: ${it.message}" }
 ''',
         '''        // Preserve the system's adaptive refresh-rate policy in one-tap mode.
         // Global high refresh remains an independent, explicit user preference.
