@@ -53,6 +53,24 @@ def main() -> None:
 '''
     engine.write_text(replace_once(source, old_block, new_block, "restoreAllDefaults backup-key guard"), encoding="utf-8")
 
+    # The hosted Android runner exposes the stable API 36 platform, while this source
+    # declares compileSdk 37. Compile against API 36 in CI; targetSdk remains 36 and the
+    # app remains installable/runnable on newer Android releases (including API 37).
+    gradle_file = project / "app/build.gradle.kts"
+    gradle_source = gradle_file.read_text(encoding="utf-8")
+    old_sdk_block = '''  // Android 17 is API 37. Keep targetSdk at 36 until the API 37 runtime behavior
+  // changes have been exercised on physical devices.
+  compileSdk = 37
+'''
+    new_sdk_block = '''  // Use the stable API 36 platform available in hosted CI. targetSdk remains 36;
+  // the app continues to run on newer Android releases.
+  compileSdk = 36
+'''
+    gradle_file.write_text(
+        replace_once(gradle_source, old_sdk_block, new_sdk_block, "compile SDK compatibility"),
+        encoding="utf-8",
+    )
+
     # Rename the launcher/app labels while preserving package ID and upgrade compatibility.
     strings = project / "app/src/main/res/values/strings.xml"
     xml = strings.read_text(encoding="utf-8")
