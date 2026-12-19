@@ -72,23 +72,35 @@ jobs:
           test -s "$PROJECT_DIR/app/build.gradle.kts"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Export MainViewModel for source review
+      - name: Export source files for repair review
         shell: bash
         run: |
           set -euo pipefail
-          mkdir -p _inspection
-          SRC="$(grep -RIl --include='*.kt' --include='*.java' 'restoreAllDefaults' "$RUNNER_TEMP/hyperboost-source" | head -n1 || true)"
-          if [[ -n "$SRC" ]]; then
-            cp "$SRC" _inspection/MainViewModel-source.txt
-            printf '%s\n' "$SRC" > _inspection/MainViewModel-path.txt
-          else
-            printf 'restoreAllDefaults not found in Kotlin/Java source files\n' > _inspection/MainViewModel-source.txt
-          fi
+          PROJECT_DIR="$(dirname "$(find "$RUNNER_TEMP/hyperboost-source" -type f -name gradlew -print -quit)")"
+          mkdir -p _inspection/source
+          # Export the real owner of restoreAllDefaults and related engine sources.
+          find "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/core" -type f \\( -name '*.kt' -o -name '*.java' \\) -print0 |
+            while IFS= read -r -d '' SRC; do
+              REL="${SRC#"$PROJECT_DIR"/}"
+              mkdir -p "_inspection/source/$(dirname "$REL")"
+              cp "$SRC" "_inspection/source/$REL"
+            done
+          # Export application identity and launcher icon configuration for safe edits.
+          for REL in app/src/main/AndroidManifest.xml app/build.gradle.kts app/src/main/res; do
+            if [[ -d "$PROJECT_DIR/$REL" ]]; then
+              mkdir -p "_inspection/source/$(dirname "$REL")"
+              cp -R "$PROJECT_DIR/$REL" "_inspection/source/$REL"
+            elif [[ -f "$PROJECT_DIR/$REL" ]]; then
+              mkdir -p "_inspection/source/$(dirname "$REL")"
+              cp "$PROJECT_DIR/$REL" "_inspection/source/$REL"
+            fi
+          done
+          cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/ui/MainViewModel.kt" _inspection/source/MainViewModel.kt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add _inspection
+          git add _inspection/source
           if ! git diff --cached --quiet; then
-            git commit -m "Export MainViewModel source for repair review"
+            git commit -m "Export engine and launcher source for XZ mode repair"
             git push
           fi
 
