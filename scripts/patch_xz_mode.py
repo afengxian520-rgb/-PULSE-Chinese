@@ -106,6 +106,57 @@ def main() -> None:
         "",
         "exclude SurfaceFlinger unsignaled latching from one-tap XZ",
     )
+    # Game profiles used to force the global HWUI/RenderEngine Vulkan backend by default.
+    # That is not a per-app graphics setting and can interfere with video playback in other apps.
+    vm_source = replace_once(
+        vm_source,
+        "        val forceVulkan: Boolean = true,",
+        "        val forceVulkan: Boolean = false,",
+        "disable default global Vulkan override in game profiles",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''            if (game.forceVulkan) {
+                performanceEngine.forceVulkanRenderer(true)
+                    .onSuccess { _isVulkanActive.value = true }
+                    .onFailure { results += "vulkan: \${it.message}" }
+            }
+''',
+        '''            // Do not change the global graphics backend when a game is detected.
+            // Vulkan remains an explicit manual option, never an automatic profile side effect.
+''',
+        "remove automatic global Vulkan from game session",
+    )
+    vm_source = replace_once(
+        vm_source,
+        "                        forceVulkan = true,",
+        "                        forceVulkan = false,",
+        "new game profiles default to system renderer",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''        performanceEngine.lockRefreshRate(_selectedRefreshRate.value.toFloat())
+            .onFailure { failures += "Refresh rate: \${it.message}" }
+''',
+        '''        // Preserve the system's adaptive refresh-rate policy in one-tap mode.
+        // Global high refresh remains an independent, explicit user preference.
+''',
+        "preserve adaptive refresh for video playback",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''        val verified = listOf(
+            _isVulkanActive, _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSurfaceFlingerUncapped, _isSustainedPerfActive, _isBatteryThrottleOff
+        ).count { it.value }
+''',
+        '''        val verified = listOf(
+            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSustainedPerfActive, _isBatteryThrottleOff
+        ).count { it.value }
+''',
+        "count only video-safe XZ modules",
+    )
     view_model.write_text(vm_source, encoding="utf-8")
 
     # The hosted Android runner exposes the stable API 36 platform, while this source
@@ -180,7 +231,8 @@ def main() -> None:
     print("- restoreAllDefaults now skips bucket/original backup metadata")
     print("- launcher, quick settings, and accessibility labels renamed to XZ模式")
     print("- adaptive launcher icon updated from the supplied image")
-    print("- one-tap XZ excludes global Vulkan and unsignaled SurfaceFlinger buffer latching")
+    print("- one-tap XZ excludes global Vulkan / SurfaceFlinger overrides and preserves adaptive refresh")
+    print("- game auto-profiles no longer force the global Vulkan renderer")
 
 
 if __name__ == "__main__":
