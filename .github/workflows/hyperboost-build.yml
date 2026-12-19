@@ -79,7 +79,7 @@ jobs:
           PROJECT_DIR="$(dirname "$(find "$RUNNER_TEMP/hyperboost-source" -type f -name gradlew -print -quit)")"
           mkdir -p _inspection/source
           # Export the real owner of restoreAllDefaults and related engine sources.
-          find "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/core" -type f \\( -name '*.kt' -o -name '*.java' \\) -print0 |
+          find "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/core" -type f \( -name '*.kt' -o -name '*.java' \) -print0 |
             while IFS= read -r -d '' SRC; do
               REL="${SRC#"$PROJECT_DIR"/}"
               mkdir -p "_inspection/source/$(dirname "$REL")"
