@@ -88,7 +88,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val icon: android.graphics.drawable.Drawable?,
         val targetResolutionScale: Float = 1.0f,
         val targetRefreshRate: Int = 120,
-        val forceVulkan: Boolean = true,
+        val forceVulkan: Boolean = false,
         val isOptimized: Boolean = false,
         val isCompiled: Boolean = false,
         /** Android 12+ per-game mode: performance, standard or battery. */
@@ -559,14 +559,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         step(_isSustainedPerfActive, "Fixed performance") { performanceEngine.setFixedPerformanceMode(true) }
         // Battery Saver is an Android power preference, not a thermal-limit override.
         step(_isBatteryThrottleOff, "Battery Saver") { performanceEngine.setBatteryThrottlingOff(true) }
-        performanceEngine.lockRefreshRate(_selectedRefreshRate.value.toFloat())
-            .onFailure { failures += "Refresh rate: ${it.message}" }
+        // Preserve the system's adaptive refresh-rate policy in one-tap mode.
+        // Global high refresh remains an independent, explicit user preference.
 
         // Never kill user apps or raise phantom-process limits as a default side effect.
         syncStateFromDevice()
         val verified = listOf(
-            _isVulkanActive, _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
-            _isSurfaceFlingerUncapped, _isSustainedPerfActive, _isBatteryThrottleOff
+            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSustainedPerfActive, _isBatteryThrottleOff
         ).count { it.value }
         val pendingRestore = performanceEngine.hasPendingXzModeChanges(includeRefreshRate = !_isGlobalHighRefreshActive.value)
         val xzRemainsActive = verified > 0 || pendingRestore
@@ -1112,11 +1112,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             performanceEngine.lockRefreshRate(hz.toFloat())
                 .onSuccess { profileLockedRefresh = true; _selectedRefreshRate.value = hz }
                 .onFailure { results += "refresh: ${it.message}" }
-            if (game.forceVulkan) {
-                performanceEngine.forceVulkanRenderer(true)
-                    .onSuccess { _isVulkanActive.value = true }
-                    .onFailure { results += "vulkan: ${it.message}" }
-            }
+            // Do not change the global graphics backend when a game is detected.
+            // Vulkan remains an explicit manual option, never an automatic profile side effect.
             val requestedGameMode = if (_isSnapdragonProfileActive.value) "performance" else game.gameMode
             performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
                 .onFailure { results += "game mode: ${it.message}" }
@@ -1164,7 +1161,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         appName = pm.getApplicationLabel(app).toString(),
                         icon = pm.getApplicationIcon(app),
                         targetRefreshRate = target,
-                        forceVulkan = true,
+                        forceVulkan = false,
                         // Remembered per game; new games default to auto-boost on.
                         isOptimized = gamePrefs.getBoolean("opt/${app.packageName}", true),
                         isCompiled = gamePrefs.getBoolean("compiled/${app.packageName}", false),
