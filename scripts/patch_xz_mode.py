@@ -53,6 +53,59 @@ def main() -> None:
 '''
     engine.write_text(replace_once(source, old_block, new_block, "restoreAllDefaults backup-key guard"), encoding="utf-8")
 
+    # Keep global graphics/compositor experiments out of the one-tap preset. Forcing the
+    # system RenderEngine to Vulkan and allowing SurfaceFlinger to latch unsignaled buffers
+    # can produce video artifacts on some vendor display stacks. Their explicit manual
+    # toggles remain available for users who want to test them separately.
+    view_model = project / "app/src/main/java/com/hyperboost/engine/ui/MainViewModel.kt"
+    vm_source = view_model.read_text(encoding="utf-8")
+    vm_source = replace_once(
+        vm_source,
+        "        const val XZ_MODE_STEPS = 7\\n",
+        "        const val XZ_MODE_STEPS = 5\\n",
+        "video-safe XZ module count",
+    )
+    old_count = '''    /** Count only the seven verified modules that XZ mode actually orchestrates. */
+    val xzActiveModulesCount: StateFlow<Int> = combine(
+        listOf(
+            _isVulkanActive, _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSurfaceFlingerUncapped, _isSustainedPerfActive, _isBatteryThrottleOff
+        )
+    ) { values: Array<Boolean> -> values.count { it } }
+'''
+    new_count = '''    /** Count the five video-safe modules enabled by the one-tap XZ preset. */
+    val xzActiveModulesCount: StateFlow<Int> = combine(
+        listOf(
+            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSustainedPerfActive, _isBatteryThrottleOff
+        )
+    ) { values: Array<Boolean> -> values.count { it } }
+'''
+    vm_source = replace_once(vm_source, old_count, new_count, "video-safe XZ module counter")
+    vm_source = replace_once(
+        vm_source,
+        "    /** Applies the existing seven-module XZ sequence and verifies what the device exposes. */",
+        "    /** Applies the five-module video-safe XZ preset and verifies what the device exposes. */",
+        "video-safe XZ sequence description",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''        step(_isVulkanActive, "Vulkan") { performanceEngine.forceVulkanRenderer(true) }
+''',
+        '''        // Vulkan renderer forcing and SurfaceFlinger unsignaled-buffer latching are deliberately
+        // excluded from one-tap mode; keep them as explicit manual/advanced controls only.
+''',
+        "exclude global Vulkan from one-tap XZ",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''        step(_isSurfaceFlingerUncapped, "SurfaceFlinger") { performanceEngine.setSurfaceFlingerLowLatency(true) }
+''',
+        "",
+        "exclude SurfaceFlinger unsignaled latching from one-tap XZ",
+    )
+    view_model.write_text(vm_source, encoding="utf-8")
+
     # The hosted Android runner exposes the stable API 36 platform, while this source
     # declares compileSdk 37. Compile against API 36 in CI; targetSdk remains 36 and the
     # app remains installable/runnable on newer Android releases (including API 37).
@@ -125,6 +178,7 @@ def main() -> None:
     print("- restoreAllDefaults now skips bucket/original backup metadata")
     print("- launcher, quick settings, and accessibility labels renamed to XZ模式")
     print("- adaptive launcher icon updated from the supplied image")
+    print("- one-tap XZ excludes global Vulkan and unsignaled SurfaceFlinger buffer latching")
 
 
 if __name__ == "__main__":
