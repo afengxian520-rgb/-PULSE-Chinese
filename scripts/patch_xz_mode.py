@@ -71,6 +71,20 @@ def main() -> None:
         encoding="utf-8",
     )
 
+    # MainActivity uses rememberSaveable for Compose UI state. The original source omitted
+    # its saveable-package import, which causes unresolved-reference errors and cascading
+    # lambda-parameter inference errors during Kotlin compilation.
+    activity = project / "app/src/main/java/com/hyperboost/engine/MainActivity.kt"
+    activity_source = activity.read_text(encoding="utf-8")
+    saveable_import = "import androidx.compose.runtime.saveable.rememberSaveable"
+    if "rememberSaveable(" in activity_source and saveable_import not in activity_source:
+        import_lines = [i for i, line in enumerate(activity_source.splitlines()) if line.startswith("import ")]
+        if not import_lines:
+            raise SystemExit("MainActivity.kt: expected imports but found none")
+        activity_lines = activity_source.splitlines()
+        activity_lines.insert(import_lines[-1] + 1, saveable_import)
+        activity.write_text("\n".join(activity_lines) + "\n", encoding="utf-8")
+
     # Rename the launcher/app labels while preserving package ID and upgrade compatibility.
     strings = project / "app/src/main/res/values/strings.xml"
     xml = strings.read_text(encoding="utf-8")
