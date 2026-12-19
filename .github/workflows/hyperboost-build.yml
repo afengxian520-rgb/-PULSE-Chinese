@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - 'HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip'
+      - 'scripts/patch_xz_mode.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
