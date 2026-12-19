@@ -365,6 +365,39 @@ class PerformanceEngine(
             { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
         )).onSuccess { markApplied("sf", enable) }
 
+    /**
+     * Migration safety: remove renderer/compositor overrides written by older builds.
+     * Refresh-rate snapshots are restored only when the separate global-high-refresh preference
+     * is not enabled by the user.
+     */
+    suspend fun restoreUnsafeGraphicsOverrides(restoreRefreshRate: Boolean): Result<String> {
+        val result = if (restoreRefreshRate) {
+            runAll(
+                "Previous global graphics overrides restored.",
+                { restoreProp("debug.hwui.renderer") },
+                { restoreProp("debug.renderengine.backend") },
+                { restoreProp("debug.sf.latch_unsignaled") },
+                { restoreProp("debug.sf.early_app_phase_offset_ns") },
+                { restoreProp("debug.sf.early_gl_app_phase_offset_ns") },
+                { restoreSetting("system", "peak_refresh_rate") },
+                { restoreSetting("system", "min_refresh_rate") }
+            )
+        } else {
+            runAll(
+                "Previous global graphics overrides restored.",
+                { restoreProp("debug.hwui.renderer") },
+                { restoreProp("debug.renderengine.backend") },
+                { restoreProp("debug.sf.latch_unsignaled") },
+                { restoreProp("debug.sf.early_app_phase_offset_ns") },
+                { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
+            )
+        }
+        return result.onSuccess {
+            markApplied("vulkan", false)
+            markApplied("sf", false)
+        }
+    }
+
     // ------------------------------------------------------------------------------------------
     // Input / UI responsiveness
     // ------------------------------------------------------------------------------------------

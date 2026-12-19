@@ -317,6 +317,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             shizukuStatus.collect { status ->
                 if (status == ShizukuManager.ShizukuStatus.AUTHORIZED) {
+                    performanceEngine.restoreUnsafeGraphicsOverrides(
+                        restoreRefreshRate = !_isGlobalHighRefreshActive.value
+                    ).onFailure {
+                        _userFeedbackMessage.emit("Old graphics overrides could not be fully restored: " + it.message)
+                    }
                     syncStateFromDevice()
                     cleanupLegacyDisplayOverride()
                     if (_isGlobalHighRefreshActive.value) ensureGlobalHighRefreshApplied()
