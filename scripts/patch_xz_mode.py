@@ -61,8 +61,10 @@ def main() -> None:
     vm_source = view_model.read_text(encoding="utf-8")
     vm_source = replace_once(
         vm_source,
-        "        const val XZ_MODE_STEPS = 7\\n",
-        "        const val XZ_MODE_STEPS = 5\\n",
+        """        const val XZ_MODE_STEPS = 7
+""",
+        """        const val XZ_MODE_STEPS = 5
+""",
         "video-safe XZ module count",
     )
     old_count = '''    /** Count only the seven verified modules that XZ mode actually orchestrates. */
