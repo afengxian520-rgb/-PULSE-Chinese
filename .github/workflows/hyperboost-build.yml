@@ -3,7 +3,7 @@ name: HyperBoost 1.8.4 Android Build
 on:
   push:
     paths:
-      - 'HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source.zip'
+      - 'HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -27,8 +27,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source.zip
-          sha256sum HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source.zip
+          test -s HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip
+          sha256sum HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip
 
       - name: Set up JDK 21
         uses: actions/setup-java@v4
@@ -53,7 +53,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/hyperboost-source"
-          unzip -q HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source.zip -d "$RUNNER_TEMP/hyperboost-source"
+          unzip -q HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip -d "$RUNNER_TEMP/hyperboost-source"
           test -s "$RUNNER_TEMP/hyperboost-source/gradlew"
           test -s "$RUNNER_TEMP/hyperboost-source/app/build.gradle.kts"
 
