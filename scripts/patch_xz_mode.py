@@ -51,7 +51,66 @@ def main() -> None:
                 id.startsWith("global/") || id.startsWith("system/") || id.startsWith("secure/") ->
                     restoreSetting(id.substringBefore('/'), id.substringAfter('/'), deleteIfNoSnapshot = false)
 '''
-    engine.write_text(replace_once(source, old_block, new_block, "restoreAllDefaults backup-key guard"), encoding="utf-8")
+    source = replace_once(
+        engine.read_text(encoding="utf-8"),
+        '''    suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> =
+        (if (enable) runAll(
+            "SurfaceFlinger instant buffer latching enabled.",
+            { putProp("debug.sf.latch_unsignaled", "1") }
+        ) else runAll(
+            "SurfaceFlinger standard sync restored.",
+            { restoreProp("debug.sf.latch_unsignaled") },
+            { restoreProp("debug.sf.early_app_phase_offset_ns") },
+            { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
+        )).onSuccess { markApplied("sf", enable) }
+''',
+        '''    suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> =
+        (if (enable) runAll(
+            "SurfaceFlinger instant buffer latching enabled.",
+            { putProp("debug.sf.latch_unsignaled", "1") }
+        ) else runAll(
+            "SurfaceFlinger standard sync restored.",
+            { restoreProp("debug.sf.latch_unsignaled") },
+            { restoreProp("debug.sf.early_app_phase_offset_ns") },
+            { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
+        )).onSuccess { markApplied("sf", enable) }
+
+    /**
+     * Migration safety: remove renderer/compositor overrides written by older builds.
+     * Refresh-rate snapshots are restored only when the separate global-high-refresh preference
+     * is not enabled by the user.
+     */
+    suspend fun restoreUnsafeGraphicsOverrides(restoreRefreshRate: Boolean): Result<String> {
+        val result = if (restoreRefreshRate) {
+            runAll(
+                "Previous global graphics overrides restored.",
+                { restoreProp("debug.hwui.renderer") },
+                { restoreProp("debug.renderengine.backend") },
+                { restoreProp("debug.sf.latch_unsignaled") },
+                { restoreProp("debug.sf.early_app_phase_offset_ns") },
+                { restoreProp("debug.sf.early_gl_app_phase_offset_ns") },
+                { restoreSetting("system", "peak_refresh_rate") },
+                { restoreSetting("system", "min_refresh_rate") }
+            )
+        } else {
+            runAll(
+                "Previous global graphics overrides restored.",
+                { restoreProp("debug.hwui.renderer") },
+                { restoreProp("debug.renderengine.backend") },
+                { restoreProp("debug.sf.latch_unsignaled") },
+                { restoreProp("debug.sf.early_app_phase_offset_ns") },
+                { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
+            )
+        }
+        return result.onSuccess {
+            markApplied("vulkan", false)
+            markApplied("sf", false)
+        }
+    }
+''',
+        "add safe-upgrade graphics restoration",
+    )
+    engine.write_text(source, encoding="utf-8")
 
     # Keep global graphics/compositor experiments out of the one-tap preset. Forcing the
     # system RenderEngine to Vulkan and allowing SurfaceFlinger to latch unsignaled buffers
@@ -156,6 +215,21 @@ def main() -> None:
         ).count { it.value }
 ''',
         "count only video-safe XZ modules",
+    )
+    vm_source = replace_once(
+        vm_source,
+        '''                    syncStateFromDevice()
+                    cleanupLegacyDisplayOverride()
+''',
+        '''                    performanceEngine.restoreUnsafeGraphicsOverrides(
+                        restoreRefreshRate = !_isGlobalHighRefreshActive.value
+                    ).onFailure {
+                        _userFeedbackMessage.emit("Old graphics overrides could not be fully restored: " + it.message)
+                    }
+                    syncStateFromDevice()
+                    cleanupLegacyDisplayOverride()
+''',
+        "migrate old global graphics overrides on Shizuku authorization",
     )
     view_model.write_text(vm_source, encoding="utf-8")
 
