@@ -342,28 +342,33 @@ class PerformanceEngine(
      * `skiavkthreaded` — the literal string "vulkan" is silently ignored by Android.)
      * Applies to apps launched after the change.
      */
-    suspend fun forceVulkanRenderer(enable: Boolean): Result<String> =
-        (if (enable) runAll(
-            "Skia-Vulkan renderer forced (restart apps to apply).",
-            { putProp("debug.hwui.renderer", "skiavk") },
-            { putProp("debug.renderengine.backend", "skiavkthreaded") }
-        ) else runAll(
+    suspend fun forceVulkanRenderer(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "Global Vulkan forcing is disabled because it cannot be isolated to one app."
+            ))
+        }
+        return runAll(
             "Default renderer restored (restart apps to apply).",
             { restoreProp("debug.hwui.renderer") },
             { restoreProp("debug.renderengine.backend") }
-        )).onSuccess { markApplied("vulkan", enable) }
+        ).onSuccess { markApplied("vulkan", false) }
+    }
 
     /** SurfaceFlinger low-latency unsignaled buffer latching. */
-    suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> =
-        (if (enable) runAll(
-            "SurfaceFlinger instant buffer latching enabled.",
-            { putProp("debug.sf.latch_unsignaled", "1") }
-        ) else runAll(
+    suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "Global SurfaceFlinger buffer-latching override is disabled to protect video composition."
+            ))
+        }
+        return runAll(
             "SurfaceFlinger standard sync restored.",
             { restoreProp("debug.sf.latch_unsignaled") },
             { restoreProp("debug.sf.early_app_phase_offset_ns") },
             { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
-        )).onSuccess { markApplied("sf", enable) }
+        ).onSuccess { markApplied("sf", false) }
+    }
 
     /**
      * Migration safety: remove renderer/compositor overrides written by older builds.

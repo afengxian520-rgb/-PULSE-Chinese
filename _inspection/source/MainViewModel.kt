@@ -866,15 +866,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleVulkan() {
         viewModelScope.launch {
+            if (!_isVulkanActive.value) {
+                _userFeedbackMessage.emit("全局 Vulkan 强制已隔离停用，避免干扰视频播放。")
+                return@launch
+            }
             _isBusy.value = true
-            val next = !_isVulkanActive.value
             try {
-                val res = performanceEngine.forceVulkanRenderer(next).getOrThrow()
-                _isVulkanActive.value = next
+                val res = performanceEngine.forceVulkanRenderer(false).getOrThrow()
+                _isVulkanActive.value = false
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Vulkan error: ${e.message}")
+                _userFeedbackMessage.emit("Vulkan 恢复失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -884,15 +887,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun toggleSurfaceFlingerLatency() {
         viewModelScope.launch {
+            if (!_isSurfaceFlingerUncapped.value) {
+                _userFeedbackMessage.emit("SurfaceFlinger 实验性缓冲区设置已隔离停用，避免视频合成异常。")
+                return@launch
+            }
             _isBusy.value = true
-            val next = !_isSurfaceFlingerUncapped.value
             try {
-                val res = performanceEngine.setSurfaceFlingerLowLatency(next).getOrThrow()
-                _isSurfaceFlingerUncapped.value = next
+                val res = performanceEngine.setSurfaceFlingerLowLatency(false).getOrThrow()
+                _isSurfaceFlingerUncapped.value = false
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("SurfaceFlinger error: ${e.message}")
+                _userFeedbackMessage.emit("SurfaceFlinger 恢复失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -1107,16 +1113,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val results = mutableListOf<String>()
             // Clamp to what the panel really supports instead of requesting a rate it doesn't have.
-            val targetHz = when {
-                _isGlobalHighRefreshActive.value -> globalHighRefreshTargetHz()
-                _isSnapdragonProfileActive.value -> maxRefreshRate
-                else -> game.targetRefreshRate
-            }
-            val hz = _supportedRefreshRates.value
-                .filter { it <= targetHz }.maxOrNull() ?: maxRefreshRate
-            performanceEngine.lockRefreshRate(hz.toFloat())
-                .onSuccess { profileLockedRefresh = true; _selectedRefreshRate.value = hz }
-                .onFailure { results += "refresh: ${it.message}" }
+            // Never lock display-wide refresh for one game. Android's peak/min refresh
+            // settings affect every app, including video playback. Game Mode below is per-app.
             // Do not change the global graphics backend when a game is detected.
             // Vulkan remains an explicit manual option, never an automatic profile side effect.
             val requestedGameMode = if (_isSnapdragonProfileActive.value) "performance" else game.gameMode
