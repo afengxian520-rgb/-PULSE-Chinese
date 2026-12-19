@@ -72,7 +72,7 @@ jobs:
           test -s "$PROJECT_DIR/app/build.gradle.kts"
           echo "project_dir=$PROJECT_DIR" >> "$GITHUB_OUTPUT"
 
-      - name: Apply XZ Mode source, backup, icon, and Compose import patch v5
+      - name: Apply XZ Mode source, backup, icon, and Compose import patch v6
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
