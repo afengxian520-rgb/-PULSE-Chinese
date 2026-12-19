@@ -78,7 +78,7 @@ def main() -> None:
     activity_source = activity.read_text(encoding="utf-8")
     saveable_import = "import androidx.compose.runtime.saveable.rememberSaveable"
     wrong_saveable_import = "import androidx.compose.runtime.rememberSaveable"
-    if re.search(r"\\brememberSaveable\\b", activity_source):
+    if "rememberSaveable" in activity_source:
         if wrong_saveable_import in activity_source:
             activity_source = activity_source.replace(wrong_saveable_import, saveable_import)
         elif saveable_import not in activity_source:
