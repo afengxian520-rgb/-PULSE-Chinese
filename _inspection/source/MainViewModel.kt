@@ -42,7 +42,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val TAG = "MainViewModel"
         const val TOTAL_BOOSTERS = 10
-        const val XZ_MODE_STEPS = 7
+        const val XZ_MODE_STEPS = 5
         private const val PREF_XZ_MODE_ACTIVE = "xz_mode_active"
 
         /** Choices for the level cards (index 0 = off / user's own value). */
@@ -239,11 +239,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         values.count { it }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    /** Count only the seven verified modules that XZ mode actually orchestrates. */
+    /** Count the five video-safe modules enabled by the one-tap XZ preset. */
     val xzActiveModulesCount: StateFlow<Int> = combine(
         listOf(
-            _isVulkanActive, _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
-            _isSurfaceFlingerUncapped, _isSustainedPerfActive, _isBatteryThrottleOff
+            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
+            _isSustainedPerfActive, _isBatteryThrottleOff
         )
     ) { values: Array<Boolean> -> values.count { it } }
         .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
@@ -540,7 +540,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /** Applies the existing seven-module XZ sequence and verifies what the device exposes. */
+    /** Applies the five-module video-safe XZ preset and verifies what the device exposes. */
     private suspend fun applyXzModeBundle() {
         modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, true).apply()
         _isMasterTurboActive.value = true
@@ -551,11 +551,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             else failures += "$label: ${result.exceptionOrNull()?.message}"
         }
 
-        step(_isVulkanActive, "Vulkan") { performanceEngine.forceVulkanRenderer(true) }
+        // Vulkan renderer forcing and SurfaceFlinger unsignaled-buffer latching are deliberately
+        // excluded from one-tap mode; keep them as explicit manual/advanced controls only.
         step(_isZeroAnimationActive, "Animations") { performanceEngine.setWindowAnimationScale(0f) }
         step(_isTouchBoostActive, "Touch") { performanceEngine.setTouchLatencyBoost(true) }
         step(_isWifiGamingActive, "Wi-Fi") { performanceEngine.setWifiGamingOptimization(true) }
-        step(_isSurfaceFlingerUncapped, "SurfaceFlinger") { performanceEngine.setSurfaceFlingerLowLatency(true) }
         step(_isSustainedPerfActive, "Fixed performance") { performanceEngine.setFixedPerformanceMode(true) }
         // Battery Saver is an Android power preference, not a thermal-limit override.
         step(_isBatteryThrottleOff, "Battery Saver") { performanceEngine.setBatteryThrottlingOff(true) }
