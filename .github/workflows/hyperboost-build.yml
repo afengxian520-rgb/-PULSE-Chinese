@@ -55,7 +55,7 @@ jobs:
           SDK_LICENSE_EXIT=${PIPESTATUS[1]}
           set -o pipefail
           test "$SDK_LICENSE_EXIT" -eq 0
-          sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-37" "build-tools;36.0.0"
+          sdkmanager --sdk_root="$ANDROID_HOME" "platforms;android-36" "build-tools;36.0.0"
           sdkmanager --sdk_root="$ANDROID_HOME" --list_installed
 
       - name: Extract source archive
