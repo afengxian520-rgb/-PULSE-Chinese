@@ -12,9 +12,9 @@ fun env(name: String, default: String): String =
 
 android {
   namespace = "com.hyperboost.engine"
-  // Android 17 is API 37. Keep targetSdk at 36 until the API 37 runtime behavior
-  // changes have been exercised on physical devices.
-  compileSdk = 37
+  // Use the stable API 36 platform available in hosted CI. targetSdk remains 36;
+  // the app continues to run on newer Android releases.
+  compileSdk = 36
 
   defaultConfig {
     // Keep the original applicationId for update continuity. The Kotlin namespace is different

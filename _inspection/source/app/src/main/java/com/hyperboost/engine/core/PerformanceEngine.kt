@@ -1144,8 +1144,14 @@ class PerformanceEngine(
                     val path = id.removePrefix("device_config/")
                     restoreDeviceConfig(path.substringBefore('/'), path.substringAfter('/'))
                 }
-                id.startsWith("applied/") || id.startsWith("pkgs/") || id == "dnd_orig" -> continue
-                id.contains('/') -> restoreSetting(id.substringBefore('/'), id.substringAfter('/'), deleteIfNoSnapshot = false)
+                id.startsWith("applied/") ||
+                    id.startsWith("pkgs/") ||
+                    id.startsWith("bucket/original/") ||
+                    id == "dnd_orig" -> continue
+                // Only these prefixes are real Android Settings namespaces. Other slash-delimited
+                // keys are engine metadata / backup values and must never be sent to settings put.
+                id.startsWith("global/") || id.startsWith("system/") || id.startsWith("secure/") ->
+                    restoreSetting(id.substringBefore('/'), id.substringAfter('/'), deleteIfNoSnapshot = false)
                 else -> continue
             }
             r.onFailure { problems += it.message ?: id }
