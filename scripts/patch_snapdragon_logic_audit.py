@@ -75,6 +75,9 @@ new_mode = """    fun setGameMode(packageName: String, mode: String) {
         }
         if (activeProfilePackage == packageName) {
             viewModelScope.launch(Dispatchers.IO) {
+                if (activeProfilePackage != packageName ||
+                    !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
+                ) return@launch
                 performanceEngine.setAndroidGameMode(packageName, clean)
                     .onSuccess { emitMessage(game.appName + "已立即切换游戏模式。") }
                     .onFailure { emitMessage("系统未接受" + game.appName + "的游戏模式请求：" + it.message) }
@@ -117,6 +120,10 @@ new_toggle = """    fun toggleGameOptimization(game: GameProfile) {
 
 """
 s = s[:start] + new_toggle + s[end:]
+s = s.replace(
+    "if (!game.isOptimized) return@launch",
+    "if (!game.isOptimized || activeProfilePackage != game.packageName) return@launch"
+)
 # Keep comments aligned with the actual package-only behaviour and explicit opt-in defaults.
 s = s.replace(
     "// Android Game Mode and the doze allowlist below are scoped to this game package.",
