@@ -48,13 +48,8 @@ fun Snapdragon7Gen3PerformancePage(
     onSetPerformanceMode: (MainViewModel.GameProfile) -> Unit,
     onCompileAppProfile: (MainViewModel.GameProfile) -> Unit
 ) {
-    val assessment = Snapdragon7Gen3Policy.assess(
-        thermalStatus = telemetry.thermalStatus,
-        fps = telemetry.fps,
-        frametimeMs = telemetry.frametimeMs,
-        onePercentLowFps = telemetry.onePercentLowFps,
-        jankPercentage = telemetry.jankPercentage
-    )
+    // Thermal status and component temperatures are device-wide signals. Frame metrics are
+    // attributed to a game only when the telemetry source identifies a package on the whitelist.
     val measuredGameWhitelisted = games.any {
         it.packageName == telemetry.measuredPackage && it.isOptimized
     }
@@ -62,11 +57,24 @@ fun Snapdragon7Gen3PerformancePage(
     val frameTime = telemetry.frametimeMs.takeIf { measuredGameWhitelisted }
     val onePercentLow = telemetry.onePercentLowFps.takeIf { measuredGameWhitelisted }
     val jank = telemetry.jankPercentage.takeIf { measuredGameWhitelisted }
+    val assessment = Snapdragon7Gen3Policy.assess(
+        thermalStatus = telemetry.thermalStatus,
+        fps = frameFps,
+        frametimeMs = frameTime,
+        onePercentLowFps = onePercentLow,
+        jankPercentage = jank
+    )
     val modeLabel = when (assessment.recommendedGameMode) {
         "performance" -> "性能优先"
         "standard" -> "标准模式"
         "battery" -> "省电模式"
         else -> "系统默认"
+    }
+    val frameSourceLabel = when {
+        frameSourceLabel.contains("surface", ignoreCase = true) -> "系统帧统计"
+        frameSourceLabel.contains("gfx", ignoreCase = true) -> "图形统计"
+        frameSourceLabel.contains("none", ignoreCase = true) || telemetry.frameSource == "n/a" -> "暂无帧数据"
+        else -> "系统采样"
     }
     val whitelisted = games.count { it.isOptimized }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
@@ -120,7 +128,7 @@ fun Snapdragon7Gen3PerformancePage(
                 Text(assessment.thermalTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.thermalAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("建议此游戏的运行模式：${modeLabel}", color = NeonGreen, fontSize = 12.sp)
-                Text("设备 CPU 温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  GPU 温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("整机处理器温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  整机图形处理器温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池温度：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("固件热保护始终保留；本页面不关闭温控、不伪造温度，也不对 CPU/GPU 强制超频。", color = TextMuted, fontSize = 11.sp)
             }
         }
@@ -134,10 +142,16 @@ fun Snapdragon7Gen3PerformancePage(
                 }
                 Text("帧率：${frameFps?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  帧时间：${frameTime?.let { "%.2f 毫秒".format(it) } ?: "--"}", color = TextPrimary)
                 Text("1%低帧率：${onePercentLow?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  卡顿率：${jank?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("CPU 频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("整机处理器频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(
+                    if (measuredGameWhitelisted) "已识别白名单游戏的帧率数据"
+                    else "当前没有可归属到白名单游戏的帧率数据；不会用其他应用或视频的帧率冒充游戏数据。",
+                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
                 Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.frameAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("数据来源：${telemetry.frameSource} · 当前采样目标：${telemetry.measuredPackage ?: "未识别"}", color = TextMuted, fontSize = 10.sp)
+                Text("数据来源：${frameSourceLabel} · 当前采样目标：${telemetry.measuredPackage ?: "未识别"}", color = TextMuted, fontSize = 10.sp)
             }
         }
 
