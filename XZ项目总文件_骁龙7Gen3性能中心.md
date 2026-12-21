@@ -258,3 +258,32 @@
 3. 检查导出的完整 patched-source ZIP，扫描主页、芯片页、高级页、工具页、更新弹窗的剩余英文可见文本。
 4. 检查白名单切换、游戏退出、取消白名单、Game Mode reset、Shizuku 失效/重启后的恢复行为。
 5. 在目标设备对同一款白名单游戏、同一场景做优化前后对照；记录平均 FPS、1% Low、帧时间、温度及测试持续时长。
+
+
+### 12.6 2026-12-21 后续复核与修正（持续进行）
+
+**本轮发现并处理的问题**
+1. cmd game list-modes <包名> 的输出匹配正则曾多转义一层，无法可靠读取原 Game Mode。已修正为匹配 current mode: ... 的空白字符；无法读取原值时仍拒绝覆写，以保护用户原设置。
+2. 第 52 次构建中 Kotlin 编译成功，assembleDebug 也成功；但 75 项测试中有 2 项 ChipsetProfileDetectorTest 失败。测试报告确认根因是把内部检测标识 Qualcomm Snapdragon 7 Gen 3 / SoC 未知 改成中文，破坏既有接口契约。修正方式是保留检测器内部标识，只在骁龙页面显示层转换成“高通骁龙 7 Gen 3”/“芯片型号未知”；不修改芯片识别判断逻辑。
+3. 为避免游戏退出后延迟温控任务重新打开 Game Mode，已增加温控任务执行前的前台包名、策略开关和白名单三重检查；普通游戏档案和手动模式任务也增加活动包名/白名单复核。
+4. 新增引擎级 Game Mode 互斥锁补丁，计划将应用、温控切换、退出恢复和“恢复全部”串行化，防止设置请求与恢复命令交错。此项须以新 CI 编译通过为验收标准。
+5. 先前中文补丁没有覆盖 Android 实际生效的 app/src/main/res/values/strings.xml，所以启动器、快捷设置磁贴、无障碍服务、Shizuku 和悬浮窗资源仍可能显示英文。新增 scripts/patch_chinese_interface_complete.py，明确处理真实资源路径和常用反馈字符串；不改包名、命令、键名、芯片检测内部标识。
+
+**新增/更新的集成脚本**
+- scripts/patch_chinese_interface_complete.py：补齐真实 Android strings 资源、更新弹窗与主要操作反馈中文。
+- scripts/patch_game_mode_mutex.py：对按包名的 Game Mode 设置、恢复与 Restore All 做串行化。
+- 更新 scripts/patch_snapdragon_telemetry_scope.py：使用当前白名单游戏保存的模式偏好；没有正在采样的白名单游戏时，不再显示误导性的“当前游戏建议模式”。
+- 更新 scripts/patch_snapdragon_thermal_retry.py：发出温控模式请求前再次核对游戏会话是否仍有效。
+- 更新 scripts/patch_snapdragon_logic_audit.py：保留检测器内部稳定值；只对用户可见的芯片名称做中文映射，并修正白名单默认值和 Doze 说明注释。
+
+**CI 状态**
+- Run #52：50787020113。Kotlin 编译成功，APK 的 assembleDebug 成功；单元测试 75 项中 2 项因检测器字符串被翻译而失败，因此 CI 未进入 APK 验证/上传步骤，不能将本轮当作可安装发布件。
+- Run #53–56：因持续更新而被并发策略取消，不作为验收结果。
+- Run #57：50788538318；在后续修正提交前已启动，可能被更新批次取消。
+- Run #58：50788722707，提交 c265196e92caace8775383c3a8868b684bd9dfa2，已包含检测器标识回退和界面层中文映射；等待最终 CI 结果。
+- 后续提交 50e8e72ef2fc2e6878503809cc279805b57563aa 已把完整中文资源与 Game Mode 串行化步骤加入工作流；后续提交 13dec855ba5163324852d07e0c648cdbaa6f648d、6fb026560402c01a9a37bd6f70dbed5d48862cc5 和 c265196e92caace8775383c3a8868b684bd9dfa2 继续收紧白名单会话检查与芯片检测器兼容性。以最新一次非取消的 CI 为准。
+- 只有单元测试、APK 编译、APK 校验和 artifact 上传全部成功，才可标记为“构建完成”。
+
+**性能结论**
+- 当前确认的是功能逻辑与命令的适用范围/可核验条件，不是目标设备的实际增益。Game Mode 是否产生效果取决于 Android 与 OEM 支持；ART speed-profile 主要作用于应用代码编译，不应包装为 GPU 着色器加速。
+- 目前没有目标设备的优化前后同场景数据，因此仍不得声称平均 FPS、1% Low 或温度已经提升。最终报告必须以同设备、同游戏版本、同画质、同场景、同测试时长的实测结果为依据。
