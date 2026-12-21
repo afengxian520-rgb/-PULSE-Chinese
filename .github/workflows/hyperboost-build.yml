@@ -6,6 +6,7 @@ on:
       - 'HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip'
       - 'scripts/patch_xz_mode.py'
       - 'scripts/patch_snapdragon_page.py'
+      - 'scripts/patch_game_session_isolation.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -89,6 +90,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_snapdragon_page.py "$PROJECT_DIR"
+
+      - name: Enforce game-session system-scope isolation
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_session_isolation.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
