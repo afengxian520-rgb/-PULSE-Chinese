@@ -184,3 +184,77 @@
 - 设备实测：待在目标手机、目标游戏、相同画质和场景下采样验证。
 - 已知限制：Android API 与 OEM 能力不同；无权控制的 CPU/GPU 节点不会假装可调。
 - 回滚：通过 GitHub commit 回退相应 patch 脚本和 workflow 变更；恢复前须检查当前 main 分支，不得直接覆盖后来提交。
+
+
+## 12. 第二轮逻辑、性能与中文界面审计（2026-12-21）
+
+### 12.1 已修正的逻辑问题
+
+- 修复 MainViewModel 漏掉 `Snapdragon7Gen3Policy` 导入导致的 Kotlin 编译错误。
+- 温控策略只对当前前台且处于白名单的游戏包提交 Game Mode 请求。
+- 温度正常/轻度/中度时，保留用户为该游戏保存的模式；严重热状态回落到标准，临界及以上回落到省电。设备固件温控始终保留。
+- Game Mode 命令只有返回成功后才记为已应用；失败时记录警告并显示中文反馈，同一包/同一模式最多每 30 秒重试一次。
+- 用户将当前已在前台的游戏加入白名单时，立即应用该游戏档案，不再等待下一次前台事件。
+- 用户在游戏运行中修改该游戏模式时，立即对该游戏包重新提交模式请求。
+- 移出白名单时，重置该包的 OEM Game Mode 默认值；游戏正在运行时额外结束该会话。重置失败会显示反馈，不伪称已恢复。
+- 游戏会话自动流程不再清理其他应用后台进程，也不自动触发全局勿扰、横屏或保持唤醒。
+- 自动游戏档案不再添加 Doze 白名单。Doze 白名单影响待机/后台耗电策略，不是前台 FPS 优化；原独立底层方法仍保留供原有工具/恢复功能使用。
+- AOT 入口需要先加入白名单；游戏正处于前台时拒绝预编译，避免打断当前游戏。
+- 芯片页面帧率、帧时间、1% 低帧率和卡顿率只取自当前采样包名确实位于游戏白名单的情况。系统 CPU/GPU/电池温度明确作为整机数据，不能误称为单游戏温度。
+
+### 12.2 性能指令有效性审计
+
+**Android Game Mode**
+- 命令按游戏包名工作，不修改系统全局 renderer 或全局刷新率。
+- Android 官方文档说明，`cmd game mode [standard|performance|battery] <PACKAGE_NAME>` 可切换指定游戏模式；但目标包必须支持相应模式，且 OEM 的游戏模式干预决定是否产生实际效果。
+- 命令被系统接受只证明请求成功，不等于平均 FPS 已提升。必须以目标手机的游戏实测验证。
+- 参考：[Android Game Mode API](https://developer.android.com/games/optimize/adpf/gamemode/gamemode-api)。
+
+**ART speed-profile**
+- 这是目标游戏包的应用代码预编译，不是 GPU 着色器编译。
+- 原实现只检查 shell 退出码，可能把 ART 回退到 `verify` 的情况也误报为预编译成功。
+- 新实现执行 verbose 的 package-scoped speed-profile 编译，并检查 `actualCompilerFilter=speed-profile`。只有明确核验成功才将 `isCompiled` 标为完成；返回 `verify` 或无法核验时报告失败/未确认。
+- 即使成功，也可能只减少热点代码的即时编译开销，不保证提高 GPU 瓶颈场景的平均 FPS。
+- 参考：[AOSP ART force compilation](https://source.android.com/docs/core/runtime/jit-compiler)，[ART Service configuration](https://source.android.com/docs/core/runtime/configure/art-service)。
+
+**温控**
+- 使用系统 Thermal Status 判断设备热状态，不关闭固件温控，不修改 CPU/GPU 频率节点。
+- Thermal Status 和 CPU/GPU/电池温度是设备级观测，不是每个游戏进程独享的数据。
+- 严重热状态时降低该游戏请求的模式，目标是维持持续稳定并保护设备，不是越热越强制拉频。
+- 参考：[PowerManager Thermal Status](https://developer.android.com/reference/android/os/PowerManager)。
+
+**明确不计为游戏专属性能提升的原功能**
+- 窗口动画缩放、触控设置、Wi-Fi 省电、固定性能模式、电池策略、系统刷新率等仍有系统级影响范围。
+- 这些功能保留在原有 XZ/系统工具页面，不由骁龙白名单引擎自动调用；页面必须标注“系统级”。
+- 全局 Vulkan、SurfaceFlinger 覆写及自动全局刷新率锁仍维持此前的视频兼容隔离。
+
+### 12.3 中文界面审计
+
+- 已新增简体中文 UI 补丁，覆盖主页导航、性能模块、游戏档案和模式标签、Shizuku 指引、常用更新弹窗、部分高级调节和工具页。
+- 骁龙页面芯片规格、模式状态、帧率字段和操作提示使用中文；品牌名/协议名/平台 API（如 Shizuku、Vulkan、Adreno、ART）保留专有名称。
+- 后续仍需以完整 patched-source ZIP 对所有可见页面做字符串扫描；不能在未检查全部页面之前声称 100% 全中文。
+- 不改变原有页面结构与核心功能入口，只替换用户可见文字和芯片页的呈现。
+
+### 12.4 本轮功能报告
+
+- 功能：中文界面、白名单游戏数据归属、温控命令状态核验、ART 编译真实性核验、移出白名单恢复默认 Game Mode。
+- 重要新增脚本：
+  - `scripts/patch_chinese_interface.py`
+  - `scripts/patch_snapdragon_thermal_retry.py`
+  - `scripts/patch_art_compile_verify.py`
+  - `scripts/patch_snapdragon_telemetry_scope.py`
+  - `scripts/patch_game_mode_reset.py`
+- 变更均在 Android CI 补丁步骤中按顺序应用，不直接改动原始 source ZIP。
+- 最新集成提交：`1bea998c00f3e9ad801f89d5d0d9b50bad514c45`。
+- 最新 CI run：`50783516280`；截至本次记录仍在排队/未开始，最终编译结果待核验。
+- 前一轮 run `50783228031` 已通过所有源码补丁步骤，单元测试和 APK 编译进行中；尚未得到最终结论。
+- 之前 run `50771306449` 的失败根因为缺少策略类 import；该 import 已加入补丁并通过之后的补丁应用步骤。
+- 设备实测：尚未完成。当前没有可信的目标手机游戏前后 FPS / 1% Low / 温度对照数据，不得宣称已获得具体提升百分比。
+
+### 12.5 后续验收门槛
+
+1. 最新 CI 的 unit tests 与 assembleDebug 必须全部成功。
+2. ART 验证代码必须编译通过；没有可验证的 `speed-profile` 时必须显示未确认。
+3. 检查导出的完整 patched-source ZIP，扫描主页、芯片页、高级页、工具页、更新弹窗的剩余英文可见文本。
+4. 检查白名单切换、游戏退出、取消白名单、Game Mode reset、Shizuku 失效/重启后的恢复行为。
+5. 在目标设备对同一款白名单游戏、同一场景做优化前后对照；记录平均 FPS、1% Low、帧时间、温度及测试持续时长。
