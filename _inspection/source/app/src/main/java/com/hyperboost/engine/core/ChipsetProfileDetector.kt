@@ -15,8 +15,8 @@ object ChipsetProfileDetector {
         val isSevenGenThree = Regex("SM7550(?:-AB)?|Snapdragon\\s*7\\s*Gen\\s*3", RegexOption.IGNORE_CASE)
             .containsMatchIn(all)
         return when {
-            isSevenGenThree -> ChipsetProfileInfo("高通骁龙 7 Gen 3", true)
-            all.isBlank() -> ChipsetProfileInfo("芯片型号未知", false)
+            isSevenGenThree -> ChipsetProfileInfo("Qualcomm Snapdragon 7 Gen 3", true)
+            all.isBlank() -> ChipsetProfileInfo("SoC 未知", false)
             else -> ChipsetProfileInfo(all.take(80), false)
         }
     }
