@@ -134,7 +134,7 @@ fun Snapdragon7Gen3PerformancePage(
                 }
                 Text(assessment.thermalTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.thermalAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("建议此游戏的运行模式：${modeLabel}", color = NeonGreen, fontSize = 12.sp)
+                Text(modeAdvice, color = NeonGreen, fontSize = 12.sp)
                 Text("整机处理器温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  整机图形处理器温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池温度：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("固件热保护始终保留；本页面不关闭温控、不伪造温度，也不对 CPU/GPU 强制超频。", color = TextMuted, fontSize = 11.sp)
             }
