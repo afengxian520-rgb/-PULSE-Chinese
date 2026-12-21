@@ -632,6 +632,74 @@ for component in required_components:
         raise SystemExit("Dashboard component missing from restored source: " + component)
 dashboard.write_text(d,encoding="utf-8")
 
+
+advanced = project / "app/src/main/java/com/hyperboost/engine/ui/AdvancedTweaksSection.kt"
+a = advanced.read_text(encoding="utf-8")
+advanced_pairs = [
+    ('title = "保留更多后台缓存应用",','title = "保留更多后台缓存应用（已锁定）",'),
+    ('description = "将缓存应用数量上限从 32 提高到 64，减少游戏和聊天应用重新加载（安卓 12 及以上）。",','description = "该设置会改变全系统后台进程管理。XZ 7.3 已锁定此项，避免影响其他应用。",'),
+    ('title = "充电时保持屏幕常亮",','title = "充电时保持屏幕常亮（已锁定）",'),
+    ('description = "接入电源时不自动息屏，适合长时间充电使用。",','description = "该设置会影响所有应用的屏幕行为。XZ 7.3 不再修改系统级常亮设置。",'),
+    ('title = "锁定横屏",','title = "锁定横屏（已锁定）",'),
+    ('description = "将屏幕方向锁定为横屏；退出后恢复原来的自动旋转设置。",','description = "强制旋转会影响桌面和视频应用。XZ 7.3 保留恢复能力，不再强制改变系统方向。",'),
+    ('title = "减少无线后台扫描",','title = "减少无线后台扫描（已锁定）",'),
+    ('description = "尝试减少蓝牙后台扫描和 Wi-Fi 并行的蜂窝网络活动；设备支持情况不同。",','description = "此设置会改变全局蓝牙和移动网络策略。XZ 7.3 不再写入这些系统设置。",'),
+    ('title = "触控位置显示",','title = "触控位置显示（已锁定）",'),
+    ('description = "显示触点和实时 X/Y 坐标，可用于设置自动点击位置。",','description = "系统触点浮层会显示在其他应用上方。XZ 7.3 不再启用全局触控坐标。",'),
+    ('title = "屏幕休眠时间",','title = "屏幕休眠时间（已锁定）",'),
+    ('description = "延长长时间不触摸屏幕时的自动休眠时间。",','description = "系统休眠时间会影响所有应用。XZ 7.3 仅保留原设置恢复功能。",'),
+    ('title = "强制深色主题",','title = "强制深色主题（已锁定）",'),
+    ('description = "将整个系统切换为深色主题；部分 OLED 屏幕可能降低显示耗电（安卓 10 及以上）。",','description = "系统主题会影响桌面和全部应用。XZ 7.3 不再强制修改系统主题。",'),
+    ('title = "夜间护眼模式",','title = "夜间护眼模式（已锁定）",'),
+    ('description = "降低屏幕蓝光并使用偏暖色调。",','description = "护眼显示设置属于系统级偏好。XZ 7.3 只保留恢复旧设置的能力。",'),
+    ('title = "灰度显示",','title = "灰度显示（已锁定）",'),
+    ('description = "将屏幕显示为灰度；可能降低部分 OLED 内容显示功耗。",','description = "灰度设置会改变整个系统的颜色显示。XZ 7.3 不再启用该全局效果。",'),
+    ('title = "额外调暗",','title = "额外调暗（已锁定）",'),
+    ('description = "将屏幕亮度进一步降低（安卓 12 及以上）。",','description = "额外调暗会作用于所有应用。XZ 7.3 不再写入全局调暗设置。",'),
+    ('title = "系统字体大小",','title = "系统字体大小（已锁定）",'),
+    ('description = "调整整个系统的文字缩放比例；较小可显示更多内容，较大更易阅读。",','description = "系统字体比例会影响全部应用布局。XZ 7.3 不再修改全局字体比例。",'),
+    ('description = "温度偏高（处理器 55°C / 图形处理器 58°C / 电池 42°C）或电量低于 15% 时，将刷新率限制为 60Hz，状态恢复后自动解除；游戏期间可用内存低于 10% 时会清理缓存后台应用。 " +\n                "",','description = "只读监测设备温度、电量和内存；不锁定全局刷新率、不结束后台应用，设备温控由固件管理。",'),
+    ('        SessionCard(\n            selected = session,\n            onToggle = { viewModel.toggleSessionAutomation(it) }\n        )','''        HbCard(contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("系统级会话自动化已停用", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "勿扰、强制横屏、屏幕常亮和清理后台都可能影响其他应用。XZ 7.3 不再自动执行这些系统级动作。",
+                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }''')
+]
+for old, new in advanced_pairs:
+    a = a.replace(old, new)
+advanced.write_text(a, encoding="utf-8")
+
+extra = project / "app/src/main/java/com/hyperboost/engine/ui/ExtraTweaksSection.kt"
+x = extra.read_text(encoding="utf-8")
+x = x.replace(
+    'title = "关闭窗口背景模糊",',
+    'title = "全局窗口背景模糊（已锁定）",'
+).replace(
+    'description = "关闭面板和对话框后方的实时背景模糊（安卓 12 及以上）。",',
+    'description = "窗口合成设置会影响所有应用。XZ 7.3 不再修改全局背景模糊。",'
+).replace(
+    'subtitle = "关闭省电模式后测量陀螺仪采样频率。",',
+    'subtitle = "在当前电源策略下只读测量，不修改省电设置。",'
+).replace(
+    'subtitle = if (isAutoTapRunning) "正在运行，点击 ■ 停止" else "悬浮点击或滑动操作",',
+    'subtitle = if (isAutoTapRunning) "正在运行，点击 ■ 停止" else "仅当前前台白名单游戏可用",'
+).replace(
+    'title = "冻结应用",',
+    'title = "跨应用冻结（已锁定）",'
+).replace(
+    'subtitle = "停用暂时不用的应用；应用数据会保留，可通过恢复功能重新启用。",',
+    'subtitle = "为避免影响其他应用，XZ 7.3 不再冻结或限制普通应用。",'
+).replace(
+    'onClick = {\n                viewModel.loadUserApps()\n                showFreezeDialog = true\n            }',
+    'onClick = { /* Locked in strict game-only isolation mode. */ }'
+)
+extra.write_text(x, encoding="utf-8")
+
 # Improve chip page visual hierarchy and keep every visible title Chinese.
 page=page_path.read_text(encoding="utf-8")
 page=page.replace("GAME ONLY · 游戏白名单隔离","仅游戏生效 · 白名单隔离")
