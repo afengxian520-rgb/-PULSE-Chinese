@@ -37,6 +37,11 @@ new="""    private fun updateSnapdragonThermalGameMode(thermalStatus: Int?) {
         lastSnapdragonThermalAttemptAtMs = now
 
         viewModelScope.launch(Dispatchers.IO) {
+            // A thermal sample may be queued as the user exits or removes this game from the whitelist.
+            // Re-check the live session immediately before issuing the package-scoped command.
+            if (activeProfilePackage != packageName || !_isSnapdragonProfileActive.value ||
+                !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
+            ) return@launch
             performanceEngine.setAndroidGameMode(packageName, targetMode)
                 .onSuccess {
                     lastSnapdragonThermalModePackage = packageName
