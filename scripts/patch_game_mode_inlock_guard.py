@@ -105,6 +105,40 @@ new='''performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
             }'''
 if old in m: m=m.replace(old,new,1)
 
+# The explicit Snapdragon enable button also needs an in-lock foreground check.
+old='''performanceEngine.setAndroidGameMode(game.packageName, mode)
+                    .onSuccess { _userFeedbackMessage.emit("\${game.appName}：已应用该游戏专属 $mode 模式。") }'''
+new='''performanceEngine.setAndroidGameMode(game.packageName, mode) {
+                    _isSnapdragonProfileActive.value &&
+                        telemetryHub.foregroundPackage.value == game.packageName &&
+                        _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
+                }
+                    .onSuccess { _userFeedbackMessage.emit("\${game.appName}：已应用该游戏专属 $mode 模式。") }'''
+if old in m:
+    m=m.replace(old,new,1)
+
+# Turning off the Snapdragon policy returns the active package to its manually saved game preference,
+# but must not write to a package that stopped being foreground while the request waited for the lock.
+old='''performanceEngine.setAndroidGameMode(active.packageName, active.gameMode)
+                .onFailure { _userFeedbackMessage.emit("\${active.appName}：恢复已保存游戏模式失败：\${it.message}") }'''
+new='''performanceEngine.setAndroidGameMode(active.packageName, active.gameMode) {
+                activeProfilePackage == active.packageName &&
+                    telemetryHub.foregroundPackage.value == active.packageName &&
+                    _installedGames.value.any { it.packageName == active.packageName && it.isOptimized }
+            }
+                .onFailure { _userFeedbackMessage.emit("\${active.appName}：恢复已保存游戏模式失败：\${it.message}") }'''
+if old in m:
+    m=m.replace(old,new,1)
+
+if "已应用该游戏专属 $mode 模式。" in m:
+    block=m[m.index("已应用该游戏专属 $mode 模式。")-360:m.index("已应用该游戏专属 $mode 模式。")+100]
+    if ") {\n                    _isSnapdragonProfileActive.value" not in block:
+        raise SystemExit("Snapdragon enable action was not guarded")
+if "恢复已保存游戏模式失败" in m:
+    block=m[m.index("恢复已保存游戏模式失败")-360:m.index("恢复已保存游戏模式失败")+100]
+    if ") {\n                activeProfilePackage ==" not in block:
+        raise SystemExit("Snapdragon disable action was not guarded")
+
 # If a game is quickly re-enabled/re-entered, do not let an old async reset undo the new session.
 old='performanceEngine.resetAndroidGameMode(updated.packageName)'
 new='performanceEngine.resetAndroidGameMode(updated.packageName) { activeProfilePackage != updated.packageName }'
