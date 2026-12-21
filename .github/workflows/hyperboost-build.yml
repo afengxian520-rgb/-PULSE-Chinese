@@ -30,9 +30,8 @@ on:
       - 'scripts/patch_game_scope_hardening_v2.py'
       - 'scripts/patch_7_3_isolation_tests.py'
       - 'scripts/references/**'
-      - 'assets/xz-landscape-patch.py.gz.b64'
+      - 'assets/xz-landscape-patch.py.gz.b64.part*'
       - 'assets/xz-startup-video.gz.b64.part*'
-      - 'assets/xz-startup-video-landscape.gz.b64.part*'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -293,7 +292,7 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_7_3_isolation_tests.py "$PROJECT_DIR"
 
-      - name: Apply landscape game launcher and verified user startup video
+      - name: Apply responsive landscape launcher and rotate the verified user startup video
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
@@ -302,15 +301,23 @@ jobs:
           mkdir -p "$RUNNER_TEMP/xz-landscape-assets"
           cat assets/xz-landscape-patch.py.gz.b64.part* > "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64"
           base64 --decode "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
-          cat assets/xz-startup-video-landscape.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video-landscape.gz.b64"
-          base64 --decode "$RUNNER_TEMP/xz-startup-video-landscape.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-verified.mp4"
+          cat assets/xz-startup-video.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video.gz.b64"
+          base64 --decode "$RUNNER_TEMP/xz-startup-video.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-portrait.mp4"
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/xz-startup-portrait.mp4" | sha256sum --check -
+          if ! command -v ffmpeg >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y ffmpeg
+          fi
+          ffmpeg -y -i "$RUNNER_TEMP/xz-startup-portrait.mp4" -vf 'crop=iw:ih-80:0:0,transpose=1,pad=1920:878:40:0:black,fps=60,format=yuv420p' -c:v libx264 -preset veryslow -crf 31 -profile:v high -level 4.1 -c:a aac -b:a 64k -movflags +faststart "$RUNNER_TEMP/xz-startup-verified.mp4"
           VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/xz-startup-verified.mp4")"
           test "$VIDEO_DIMENSIONS" = "1920x878"
-          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
+          XZ_STARTUP_VIDEO_SHA256="$(sha256sum "$RUNNER_TEMP/xz-startup-verified.mp4" | awk '{print $1}')"
+          echo "XZ_STARTUP_VIDEO_SHA256=$XZ_STARTUP_VIDEO_SHA256" >> "$GITHUB_ENV"
+          printf '%s  %s\n' "$XZ_STARTUP_VIDEO_SHA256" "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
           python3 -m py_compile "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           python3 "$RUNNER_TEMP/patch_landscape_game_launcher.py" "$PROJECT_DIR" "$RUNNER_TEMP/xz-startup-verified.mp4"
           test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
-          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' "$XZ_STARTUP_VIDEO_SHA256" "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
 
       - name: Package patched source archive
         shell: bash
@@ -391,7 +398,7 @@ jobs:
           unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
           EMBEDDED_VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/embedded-xz-startup.mp4")"
           test "$EMBEDDED_VIDEO_DIMENSIONS" = "1920x878"
-          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' "$XZ_STARTUP_VIDEO_SHA256" "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-Landscape-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
