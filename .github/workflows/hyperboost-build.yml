@@ -11,6 +11,7 @@ on:
       - 'scripts/patch_snapdragon_compile_button.py'
       - 'scripts/patch_snapdragon_compile_fix.py'
       - 'scripts/patch_snapdragon_logic_audit.py'
+      - 'scripts/patch_chinese_interface.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -126,6 +127,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_snapdragon_logic_audit.py "$PROJECT_DIR"
+
+      - name: Translate application interface into Simplified Chinese
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_chinese_interface.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
