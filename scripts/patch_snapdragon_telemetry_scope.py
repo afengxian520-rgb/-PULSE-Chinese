@@ -62,7 +62,7 @@ s=s.replace('Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontW
                 )
                 Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)''')
 
-s=s.replace('Text("建议此游戏的运行模式：\${modeLabel}", color = NeonGreen, fontSize = 12.sp)',
+s=s.replace('Text("建议此游戏的运行模式：${modeLabel}", color = NeonGreen, fontSize = 12.sp)',
             'Text(modeAdvice, color = NeonGreen, fontSize = 12.sp)')
 
 page.write_text(s,encoding="utf-8")
