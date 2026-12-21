@@ -77,10 +77,21 @@ replace(ui/"DashboardScreen.kt",[
 ('"Find exact coordinates with Developer options → Pointer location. "','"请通过开发者选项中的“指针位置”查看精确坐标。 "'),
 ('"Automated input can get accounts banned in some games. "','"部分游戏可能将自动化操作判定为违规，并对账号采取限制措施。 "'),
 ('"It stops by itself after ','"功能会在 '),
+    (' minutes."',' 分钟后自动停止。'),
 (' minutes."',' 分钟后自动停止。"'),
 ('"Freeze apps"','"冻结应用"'),
 ('"Freeze stops an app until you unfreeze it. Background limit can delay its notifications and sync. "','"冻结会让应用停止运行，直到你手动解冻。限制后台活动可能延迟通知和数据同步。 "'),
 ('"Only user-installed apps are listed; Restore returns changed policies."','"这里只列出用户安装的应用；恢复操作会还原已修改的后台策略。"'),
+])
+replace(ui/"DashboardScreen.kt",[
+('isBusy -> "WORKING"','isBusy -> "执行中"'),
+('shownCount >= safeTotal -> "ACTIVE"','shownCount >= safeTotal -> "已启用"'),
+('else -> "PARTIAL"','else -> "部分启用"'),
+('"DISPLAY"','"显示"'),
+('"RAM"','"内存"'),
+('"POWER"','"功耗"'),
+('1% low ','1% 低帧率 '),
+('Hz panel','Hz 屏幕'),
 ])
 replace(ui/"ExtraTweaksSection.kt",[
 ('"Managed by device firmware. XZ mode never overrides temperature limits."','"温度管理由设备固件负责。XZ 模式不会覆写温控上限。"'),
