@@ -50,9 +50,10 @@ fun Snapdragon7Gen3PerformancePage(
 ) {
     // Thermal status and component temperatures are device-wide signals. Frame metrics are
     // attributed to a game only when the telemetry source identifies a package on the whitelist.
-    val measuredGameWhitelisted = games.any {
+    val measuredGame = games.firstOrNull {
         it.packageName == telemetry.measuredPackage && it.isOptimized
     }
+    val measuredGameWhitelisted = measuredGame != null
     val frameFps = telemetry.fps.takeIf { measuredGameWhitelisted }
     val frameTime = telemetry.frametimeMs.takeIf { measuredGameWhitelisted }
     val onePercentLow = telemetry.onePercentLowFps.takeIf { measuredGameWhitelisted }
@@ -62,13 +63,19 @@ fun Snapdragon7Gen3PerformancePage(
         fps = frameFps,
         frametimeMs = frameTime,
         onePercentLowFps = onePercentLow,
-        jankPercentage = jank
+        jankPercentage = jank,
+        preferredGameMode = measuredGame?.gameMode ?: "performance"
     )
     val modeLabel = when (assessment.recommendedGameMode) {
         "performance" -> "性能优先"
         "standard" -> "标准模式"
         "battery" -> "省电模式"
         else -> "系统默认"
+    }
+    val modeAdvice = when {
+        !isProfileActive -> "芯片智能策略尚未启用。"
+        measuredGame == null -> "当前没有正在采样的白名单游戏，暂不显示游戏模式建议。"
+        else -> "当前白名单游戏建议模式：$modeLabel"
     }
     val frameSourceLabel = when {
         telemetry.frameSource.contains("surface", ignoreCase = true) -> "系统帧统计"
