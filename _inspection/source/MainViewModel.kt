@@ -444,7 +444,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun updateSnapdragonThermalGameMode(thermalStatus: Int?) {
         val packageName = activeProfilePackage ?: return
         if (!isSnapdragon7Gen3 || !_isSnapdragonProfileActive.value) return
-        val targetMode = Snapdragon7Gen3Policy.recommendedGameMode(thermalStatus)
+        val preferredMode = _installedGames.value.firstOrNull { it.packageName == packageName }?.gameMode ?: "performance"
+        val targetMode = Snapdragon7Gen3Policy.recommendedGameMode(thermalStatus, preferredMode)
         if (lastSnapdragonThermalModePackage == packageName && lastSnapdragonThermalMode == targetMode) return
         lastSnapdragonThermalModePackage = packageName
         lastSnapdragonThermalMode = targetMode
@@ -538,7 +539,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             return@launchBoostTask
         }
         val mode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
-            Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+            Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
         } else game.gameMode
         performanceEngine.setAndroidGameMode(game.packageName, mode)
             .onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求该游戏专属 $mode 模式，未修改其他应用或全局图形设置。") }
@@ -559,7 +560,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.packageName == foregroundPackage && it.isOptimized
             }
             if (game != null) {
-                val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+                val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
                 performanceEngine.setAndroidGameMode(game.packageName, mode)
                     .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }
                     .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受游戏模式请求：${it.message}") }
@@ -1063,8 +1064,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             _isBusy.value = true
             try {
                 val res = performanceEngine.compileAppSpeedProfile(game.packageName).getOrThrow()
-                performanceEngine.whitelistAppFromDoze(game.packageName)
-                performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
+performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
 
                 val updated = _installedGames.value.map {
                     if (it.packageName == game.packageName) it.copy(isCompiled = true)
@@ -1072,9 +1072,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 }
                 _installedGames.value = updated
                 gamePrefs.edit().putBoolean("compiled/${game.packageName}", true).apply()
-                _userFeedbackMessage.emit("AOT compilation completed for ${game.appName}.")
+                _userFeedbackMessage.emit("应用代码预编译已完成：${game.appName}.")
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Compilation error: ${e.message}")
+                _userFeedbackMessage.emit("应用代码预编译失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1147,11 +1147,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setGameMode(packageName: String, mode: String) {
         val clean = mode.takeIf { it in setOf("performance", "standard", "battery") } ?: return
+        val game = _installedGames.value.firstOrNull { it.packageName == packageName } ?: return
         _installedGames.update { list ->
             list.map { if (it.packageName == packageName) it.copy(gameMode = clean) else it }
         }
         gamePrefs.edit().putString("mode/$packageName", clean).apply()
-        emitMessage("Game mode saved: $clean. It applies when the game comes to the front.")
+        if (!game.isOptimized) {
+            emitMessage("已保存" + game.appName + "的模式偏好；加入白名单后才会应用。")
+            return
+        }
+        if (activeProfilePackage == packageName) {
+            viewModelScope.launch(Dispatchers.IO) {
+                performanceEngine.setAndroidGameMode(packageName, clean)
+                    .onSuccess { emitMessage(game.appName + "已立即切换游戏模式。") }
+                    .onFailure { emitMessage("系统未接受" + game.appName + "的游戏模式请求：" + it.message) }
+            }
+        } else {
+            emitMessage("已保存" + game.appName + "的模式偏好，下次进入游戏时应用。")
+        }
     }
 
     fun toggleGameOptimization(game: GameProfile) {
@@ -1161,7 +1174,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         _installedGames.value = updatedList
         updatedList.find { it.packageName == game.packageName }?.let { updated ->
-            gamePrefs.edit().putBoolean("opt/${updated.packageName}", updated.isOptimized).apply()
+            gamePrefs.edit().putBoolean("opt/" + updated.packageName, updated.isOptimized).apply()
             if (!updated.isOptimized && activeProfilePackage == updated.packageName) {
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
@@ -1170,7 +1183,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     performanceEngine.setAndroidGameMode(updated.packageName, "standard")
                     endGameSession()
                 }
-                emitMessage("${updated.appName} 已从白名单移除；本次游戏会话已结束。")
+                emitMessage(updated.appName + "已从白名单移除；本次游戏会话已结束。")
+            } else if (updated.isOptimized && telemetryHub.foregroundPackage.value == updated.packageName) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    onForegroundChanged(updated.packageName)
+                }
             }
         }
     }
@@ -1182,7 +1199,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // No global renderer or display refresh setting is changed for a game session.
             if (!game.isOptimized) return@launch
             val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
-                Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+                Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
             } else game.gameMode
             if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                 lastSnapdragonThermalModePackage = game.packageName
@@ -1190,8 +1207,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
                 .onFailure { results += "game mode: ${it.message}" }
-            performanceEngine.whitelistAppFromDoze(game.packageName)
-                .onFailure { results += "doze: ${it.message}" }
             if (results.isNotEmpty()) {
                 Log.w(TAG, "Profile for ${game.packageName} partly applied: $results")
                 _userFeedbackMessage.emit("${game.appName}: ${results.size} tweak(s) unsupported on this device")

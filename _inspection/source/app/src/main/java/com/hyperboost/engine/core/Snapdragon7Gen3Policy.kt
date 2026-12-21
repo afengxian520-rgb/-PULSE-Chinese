@@ -15,11 +15,13 @@ object Snapdragon7Gen3Policy {
     )
 
     /** Android PowerManager thermal status: 0 NONE, 1 LIGHT, 2 MODERATE, 3 SEVERE, 4+ CRITICAL. */
-    fun recommendedGameMode(thermalStatus: Int?): String = when {
-        thermalStatus == null -> "performance" // No thermal signal: honor the user's explicit game-performance choice.
-        thermalStatus >= 4 -> "battery"
-        thermalStatus == 3 -> "standard"
-        else -> "performance"
+    fun recommendedGameMode(thermalStatus: Int?, preferredMode: String = "performance"): String {
+        val preferred = preferredMode.takeIf { it in setOf("performance", "standard", "battery") } ?: "performance"
+        return when (thermalStatus) {
+            null, 0, 1, 2 -> preferred
+            3 -> "standard"
+            else -> "battery"
+        }
     }
 
     fun assess(
@@ -27,7 +29,8 @@ object Snapdragon7Gen3Policy {
         fps: Float?,
         frametimeMs: Float?,
         onePercentLowFps: Float?,
-        jankPercentage: Float?
+        jankPercentage: Float?,
+        preferredGameMode: String = "performance"
     ): Assessment {
         val (thermalTitle, thermalAdvice) = when (thermalStatus) {
             null -> "温控数据不可用" to "系统未提供热状态；保持设备固件温控接管，不执行温控绕过。"
@@ -48,7 +51,7 @@ object Snapdragon7Gen3Policy {
             thermalAdvice = thermalAdvice,
             frameTitle = frame.first,
             frameAdvice = frame.second,
-            recommendedGameMode = recommendedGameMode(thermalStatus)
+            recommendedGameMode = recommendedGameMode(thermalStatus, preferredGameMode)
         )
     }
 }

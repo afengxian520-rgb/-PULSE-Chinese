@@ -67,7 +67,7 @@ fun Snapdragon7Gen3PerformancePage(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("骁龙 7 Gen 3 专属性能中心", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                        Text(if (isSupported) "$chipsetName · SM7550 系列识别成功" else "当前设备：$chipsetName · 未匹配 SM7550", color = TextMuted, fontSize = 11.sp)
+                        Text(if (isSupported) "$chipsetName · 芯片型号识别成功" else "当前设备：$chipsetName · 未匹配支持的芯片型号", color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 Text(
@@ -91,9 +91,9 @@ fun Snapdragon7Gen3PerformancePage(
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("芯片规格基准（官方平台规格）", color = TextPrimary, fontWeight = FontWeight.Bold)
-                Text("CPU：1×Prime 最高 2.63 GHz · 3×性能核最高 2.4 GHz · 4×能效核最高 1.8 GHz", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("GPU：Qualcomm Adreno · Vulkan 1.3 / OpenCL 2.0 FP · 实际频率由设备固件动态调度", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("注意：这里展示的是平台规格上限，不代表实时频率，也不会强制锁定最高频率。", color = TextMuted, fontSize = 11.sp)
+                Text("中央处理器：1 个超大核最高 2.63 GHz · 3 个性能核最高 2.4 GHz · 4 个能效核最高 1.8 GHz", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("图形处理器：高通 Adreno · 支持 Vulkan 1.3 / OpenCL 2.0 FP · 实际频率由设备固件动态调度", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("注意：以上为平台规格，不是实时频率；本页面不会强制锁定最高频率。", color = TextMuted, fontSize = 11.sp)
             }
         }
 
@@ -106,7 +106,7 @@ fun Snapdragon7Gen3PerformancePage(
                 }
                 Text(assessment.thermalTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.thermalAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("推荐的本游戏 Game Mode：${assessment.recommendedGameMode}", color = NeonGreen, fontSize = 12.sp)
+                Text("建议此游戏的运行模式：${assessment.recommendedGameMode}", color = NeonGreen, fontSize = 12.sp)
                 Text("设备 CPU 温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  GPU 温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("固件热保护始终保留；本页面不关闭温控、不伪造温度，也不对 CPU/GPU 强制超频。", color = TextMuted, fontSize = 11.sp)
             }
@@ -119,8 +119,8 @@ fun Snapdragon7Gen3PerformancePage(
                     Spacer(Modifier.width(8.dp))
                     Text("实时性能观测", color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
-                Text("FPS：${telemetry.fps?.let { "%.1f".format(it) } ?: "--"}  ·  帧时间：${telemetry.frametimeMs?.let { "%.2f ms".format(it) } ?: "--"}", color = TextPrimary)
-                Text("1% Low：${telemetry.onePercentLowFps?.let { "%.1f".format(it) } ?: "--"}  ·  Jank：${telemetry.jankPercentage?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("帧率：${telemetry.fps?.let { "%.1f".format(it) } ?: "--"}  ·  帧时间：${telemetry.frametimeMs?.let { "%.2f ms".format(it) } ?: "--"}", color = TextPrimary)
+                Text("1%低帧率：${telemetry.onePercentLowFps?.let { "%.1f".format(it) } ?: "--"}  ·  卡顿率：${telemetry.jankPercentage?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("CPU 频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.frameAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -136,7 +136,7 @@ fun Snapdragon7Gen3PerformancePage(
                     Text("游戏白名单", color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
                 Text("只有开关打开的游戏才会触发该芯片档案。新发现的游戏默认关闭，不会自动优化其他应用。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                games.take(16).forEach { game ->
+                games.forEach { game ->
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                         Column(Modifier.weight(1f)) {
                             Text(game.appName, color = TextPrimary, fontWeight = FontWeight.Medium)
@@ -149,7 +149,7 @@ fun Snapdragon7Gen3PerformancePage(
                             Text("为 ${game.appName} 设为性能模式")
                         }
                         OutlinedButton(onClick = { onCompileAppProfile(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
-                            Text(if (game.isCompiled) "重新编译 ${game.appName} 应用代码" else "编译 ${game.appName} 应用代码（AOT）")
+                            Text(if (game.isCompiled) "重新预编译 ${game.appName} 应用代码" else "预编译 ${game.appName} 应用代码（AOT）")
                         }
                     }
                 }
