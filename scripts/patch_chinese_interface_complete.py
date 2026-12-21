@@ -120,6 +120,15 @@ for old, new in vm_pairs:
     vm = vm.replace(old, new)
 vm = vm.replace('" (Scaled)"', '"（缩放）"').replace('" (Native)"', '"（原生）"')
 vm = vm.replace('ifBlank { "none" }', 'ifBlank { "无" }')
+vm = vm.replace(
+    'emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$chipsetName），未应用芯片专属策略。")',
+    '''val localizedChipsetName = when (chipsetName) {
+                "Qualcomm Snapdragon 7 Gen 3" -> "高通骁龙 7 Gen 3"
+                "SoC 未知" -> "芯片型号未知"
+                else -> chipsetName
+            }
+            emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$localizedChipsetName），未应用芯片专属策略。")'''
+)
 vm_path.write_text(vm, encoding="utf-8")
 
 engine_path = root / "core/PerformanceEngine.kt"
