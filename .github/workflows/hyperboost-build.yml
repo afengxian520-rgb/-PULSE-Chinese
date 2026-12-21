@@ -17,6 +17,7 @@ on:
       - 'scripts/patch_snapdragon_telemetry_scope.py'
       - 'scripts/patch_game_mode_reset.py'
       - 'scripts/patch_final_audit_repair.py'
+      - 'scripts/patch_game_mode_snapshot_restore.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -180,6 +181,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_final_audit_repair.py "$PROJECT_DIR"
+
+      - name: Preserve and restore each game's original Game Mode
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_mode_snapshot_restore.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
