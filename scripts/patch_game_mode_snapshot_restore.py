@@ -31,7 +31,7 @@ methods = r'''    /**
         if (!prefs.contains(originalKey)) {
             val modeOutput = readOut("cmd game list-modes $packageName")
             val originalMode = modeOutput?.let {
-                Regex("current mode:\\\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
+                Regex("current mode:\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
                     .find(it)?.groupValues?.get(1)?.lowercase()
             }
             if (originalMode == null || originalMode == "unsupported") {
