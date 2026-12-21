@@ -106,6 +106,7 @@ vm_pairs = [
     ("Could not turn Battery Saver off. ", "无法关闭省电模式。"),
     ("Gyro runs at about ", "陀螺仪采样频率约为 "),
     ("HyperBoost Engine Pro report", "XZ 模式设备报告"),
+    ("HyperBoost report", "XZ 模式设备报告"),
     ("Device: ", "设备："),
     ("Display: ", "显示："),
     ("RAM: ", "内存："),
