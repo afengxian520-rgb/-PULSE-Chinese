@@ -590,7 +590,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 block()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Boost error: ${e.message}")
+                _userFeedbackMessage.emit("性能操作失败：${e.message}")
             } finally {
                 _isBusy.value = false
                 refreshDisplayConfig()
@@ -980,7 +980,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 // A ROM may accept peak_refresh_rate but reject min_refresh_rate. Roll back the
                 // partial pair to the previously selected supported mode.
                 performanceEngine.lockRefreshRate(previous.toFloat())
-                _userFeedbackMessage.emit("Refresh rate error: ${e.message}")
+                _userFeedbackMessage.emit("刷新率设置失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1048,7 +1048,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("DNS error: ${e.message}")
+                _userFeedbackMessage.emit("DNS 设置失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1088,7 +1088,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
                 val res = performanceEngine.trimSystemCaches().getOrThrow()
                 _userFeedbackMessage.emit(res)
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Cache trim error: ${e.message}")
+                _userFeedbackMessage.emit("缓存整理失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1098,7 +1098,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
     fun toggleHudOverlay() {
         if (!Settings.canDrawOverlays(context)) {
             viewModelScope.launch {
-                _userFeedbackMessage.emit("Overlay permission required. Tap 'Grant Overlay Permission'.")
+                _userFeedbackMessage.emit("需要悬浮窗权限，请前往系统设置授权。")
             }
             return
         }
@@ -1115,7 +1115,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
     fun toggleCrosshair() {
         if (!Settings.canDrawOverlays(context)) {
             viewModelScope.launch {
-                _userFeedbackMessage.emit("Overlay permission required for crosshair.")
+                _userFeedbackMessage.emit("准星功能需要悬浮窗权限。")
             }
             return
         }
@@ -1340,7 +1340,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("HyperBoost report", report))
-        emitMessage("Device report copied to the clipboard.")
+        emitMessage("设备报告已复制到剪贴板。")
     }
 
     // ------------------------------------------------------------------------------------------
@@ -1353,13 +1353,13 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         gamePrefs.edit().putBoolean("auto/guard", next).apply()
         if (next) {
             startStabilityGuard()
-            emitMessage("Stability Guard on.")
+            emitMessage("稳定性保护已开启。")
         } else {
             stabilityJob?.cancel()
             stabilityJob = null
             telemetryHub.release("guard")
             if (guardRestoreHz != null) cleanupScope.launch { releaseRefreshCap() }
-            emitMessage("Stability Guard off.")
+            emitMessage("稳定性保护已关闭。")
         }
     }
 

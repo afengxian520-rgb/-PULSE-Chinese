@@ -118,14 +118,14 @@ private fun HyperBoostStartupScreen() {
             )
             Spacer(Modifier.height(14.dp))
             Text(
-                text = "HYPERBOOST",
+                text = "XZ 模式",
                 color = Color(0xFFEAFBFF),
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Black,
                 letterSpacing = 2.4.sp
             )
             Text(
-                text = "ENGINE PRO  ·  XZ PERFORMANCE",
+                text = "游戏性能与设备优化",
                 color = Color(0xFF75DFF5),
                 style = MaterialTheme.typography.labelSmall,
                 letterSpacing = 1.2.sp
@@ -268,7 +268,7 @@ class MainActivity : ComponentActivity() {
 
             if (!mandatory && !available) {
                 if (manual) AlertDialog.Builder(this)
-                    .setTitle("You're up to date")
+                    .setTitle("当前已是最新版本")
                     .setMessage("HyperBoost Engine Pro $currentName is the latest version.")
                     .setPositiveButton("OK", null)
                     .show()
@@ -281,13 +281,13 @@ class MainActivity : ComponentActivity() {
 
             val notes = UpdateManager.formatReleaseNotes(update.notes).take(1200)
             val builder = AlertDialog.Builder(this)
-                .setTitle(if (mandatory) "Update required" else "Update available")
+                .setTitle(if (mandatory) "需要更新" else "发现新版本")
                 .setMessage("HyperBoost Engine Pro ${update.version} is available." +
                     (if (mandatory) "\n\nYour installed version is no longer supported. Update to continue." else "") +
                     (if (notes.isNotBlank()) "\n\n$notes" else ""))
-                .setPositiveButton("Download and install", null)
+                .setPositiveButton("下载并安装", null)
                 .setCancelable(!mandatory)
-            if (!mandatory) builder.setNegativeButton("Later", null)
+            if (!mandatory) builder.setNegativeButton("稍后", null)
 
             val dialog = builder.create()
             dialog.setOnShowListener {
@@ -302,12 +302,12 @@ class MainActivity : ComponentActivity() {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
                         pendingUpdate = update
                         AlertDialog.Builder(this@MainActivity)
-                            .setTitle("Permission required")
+                            .setTitle("需要权限")
                             .setMessage("To install updates, please enable 'Install unknown apps' for HyperBoost.")
-                            .setPositiveButton("Settings") { _, _ ->
+                            .setPositiveButton("打开设置") { _, _ ->
                                 startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
                             }
-                            .setNegativeButton("Cancel", null)
+                            .setNegativeButton("取消", null)
                             .show()
                         return@setOnClickListener
                     }
@@ -318,7 +318,7 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             // Keep JSON/API/HTTP internals out of messages shown to ordinary users.
             if (manual) AlertDialog.Builder(this)
-                .setTitle("Update check unavailable")
+                .setTitle("暂时无法检查更新")
                 .setMessage(
                     "We couldn't check for an update right now. Check your internet connection and try again later. " +
                         "Your installed version has not been changed."
@@ -326,7 +326,7 @@ class MainActivity : ComponentActivity() {
                 .setPositiveButton("OK", null)
                 // The check can fail because of the network, a rate limit, or a broken build.
                 // Whatever the cause, the user must always be able to reach a download page.
-                .setNeutralButton("Open download page") { _, _ -> openDownloadPage() }
+                .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
                 .show()
         } finally {
             updateCheckInFlight = false
@@ -340,21 +340,21 @@ class MainActivity : ComponentActivity() {
      */
     private fun showBlockedBuildDialog(currentName: String) {
         AlertDialog.Builder(this)
-            .setTitle("Update required")
+            .setTitle("需要更新")
             .setMessage(
                 "HyperBoost Engine Pro $currentName can no longer be used. " +
                     "Install the current version to continue.\n\n" +
                     "If the in-app update does not work, open the download page and install the APK manually."
             )
             .setCancelable(false)
-            .setPositiveButton("Download and install") { _, _ ->
+            .setPositiveButton("下载并安装") { _, _ ->
                 lifecycleScope.launch {
                     runCatching { UpdateManager.fetchLatest() }
                         .onSuccess { startUpdateDownload(it) }
                         .onFailure { openDownloadPage() }
                 }
             }
-            .setNeutralButton("Open download page") { _, _ -> openDownloadPage() }
+            .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
             .show()
     }
 
@@ -365,10 +365,10 @@ class MainActivity : ComponentActivity() {
         if (prefs.getInt("notice_hash", 0) == notice.hashCode()) return
         prefs.edit().putInt("notice_hash", notice.hashCode()).apply()
         AlertDialog.Builder(this)
-            .setTitle("HyperBoost notice")
+            .setTitle("应用提示")
             .setMessage(notice)
             .setPositiveButton("OK", null)
-            .setNeutralButton("Open download page") { _, _ -> openDownloadPage() }
+            .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
             .show()
     }
 
@@ -378,7 +378,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(downloadPage)))
         } catch (_: Exception) {
             AlertDialog.Builder(this)
-                .setTitle("Couldn't open the browser")
+                .setTitle("无法打开浏览器")
                 .setMessage("Open this address manually:\n\n$downloadPage")
                 .setPositiveButton("OK", null)
                 .show()
@@ -392,7 +392,7 @@ class MainActivity : ComponentActivity() {
             progress = 0
         }
         val statusText = TextView(this).apply {
-            text = "Starting download..."
+            text = "正在准备下载……"
             setPadding(0, 24, 0, 0)
         }
         val layout = LinearLayout(this).apply {
@@ -419,13 +419,13 @@ class MainActivity : ComponentActivity() {
             } catch (e: Exception) {
                 progressDialog.dismiss()
                 AlertDialog.Builder(this@MainActivity)
-                    .setTitle("Update failed")
+                    .setTitle("更新失败")
                     .setMessage(
                         (e.message ?: "Unable to download or verify the update.") +
                             "\n\nYou can download the APK from the release page and install it manually."
                     )
                     .setPositiveButton("OK", null)
-                    .setNeutralButton("Open download page") { _, _ -> openDownloadPage() }
+                    .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
                     .show()
             }
         }
@@ -452,15 +452,15 @@ class MainActivity : ComponentActivity() {
                 }
 
                 AlertDialog.Builder(this)
-                    .setTitle("Package Conflict Detected")
+                    .setTitle("检测到安装包冲突")
                     .setMessage(message)
-                    .setPositiveButton("Uninstall current app") { _, _ ->
+                    .setPositiveButton("卸载当前应用") { _, _ ->
                         startActivity(Intent(Intent.ACTION_DELETE, Uri.parse("package:$packageName")))
                     }
-                    .setNeutralButton("Share APK") { _, _ ->
+                    .setNeutralButton("分享安装包") { _, _ ->
                         shareApk(apkFile, update.version)
                     }
-                    .setNegativeButton("Cancel", null)
+                    .setNegativeButton("取消", null)
                     .show()
             }
             else -> {
@@ -470,14 +470,14 @@ class MainActivity : ComponentActivity() {
                 } catch (e: Exception) {
                     clearPendingInstall()
                     AlertDialog.Builder(this)
-                        .setTitle("Couldn't open installer")
+                        .setTitle("无法打开安装程序")
                         .setMessage(
                             "Android's package installer could not be opened (${e.message}). " +
                                 "You can share the APK and install it manually."
                         )
-                        .setPositiveButton("Share APK") { _, _ -> shareApk(apkFile, update.version) }
-                        .setNeutralButton("Download page") { _, _ -> openDownloadPage() }
-                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("分享安装包") { _, _ -> shareApk(apkFile, update.version) }
+                        .setNeutralButton("下载页面") { _, _ -> openDownloadPage() }
+                        .setNegativeButton("取消", null)
                         .show()
                 }
             }
@@ -548,7 +548,7 @@ class MainActivity : ComponentActivity() {
         pendingInstallDialogShown = true
 
         val builder = AlertDialog.Builder(this)
-            .setTitle("Update didn't finish")
+            .setTitle("更新未完成")
             .setMessage(
                 "Android's installer did not complete the update to $version. " +
                     "You can open the saved APK again, share it, or check for updates again."
@@ -560,31 +560,31 @@ class MainActivity : ComponentActivity() {
             }
 
         if (apk != null) {
-            builder.setPositiveButton("Open APK") { _, _ ->
+            builder.setPositiveButton("打开安装包") { _, _ ->
                 try {
                     UpdateManager.launchInstallIntent(this, apk)
                     markPendingInstall(apk, targetCode, version)
                 } catch (e: Exception) {
                     clearPendingInstall()
                     AlertDialog.Builder(this)
-                        .setTitle("Couldn't open installer")
+                        .setTitle("无法打开安装程序")
                         .setMessage(e.message ?: "Share the APK and install it manually.")
-                        .setPositiveButton("Share APK") { _, _ -> shareApk(apk, version) }
-                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("分享安装包") { _, _ -> shareApk(apk, version) }
+                        .setNegativeButton("取消", null)
                         .show()
                 }
             }
-            builder.setNeutralButton("Share APK") { _, _ ->
+            builder.setNeutralButton("分享安装包") { _, _ ->
                 clearPendingInstall()
                 shareApk(apk, version)
             }
         } else {
-            builder.setPositiveButton("Check again") { _, _ ->
+            builder.setPositiveButton("重新检查") { _, _ ->
                 clearPendingInstall()
                 lifecycleScope.launch { checkForUpdates(manual = true) }
             }
         }
-        builder.setNegativeButton("Dismiss") { _, _ -> clearPendingInstall() }
+        builder.setNegativeButton("关闭") { _, _ -> clearPendingInstall() }
         builder.show()
     }
 
@@ -599,7 +599,7 @@ class MainActivity : ComponentActivity() {
             startActivity(Intent.createChooser(send, "Share HyperBoost $version APK"))
         } catch (e: Exception) {
             AlertDialog.Builder(this)
-                .setTitle("Could not share the APK")
+                .setTitle("无法分享安装包")
                 .setMessage(e.message ?: "The update is in app storage.")
                 .setPositiveButton("OK", null)
                 .show()

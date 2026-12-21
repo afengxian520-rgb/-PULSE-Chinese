@@ -55,6 +55,19 @@ fun Snapdragon7Gen3PerformancePage(
         onePercentLowFps = telemetry.onePercentLowFps,
         jankPercentage = telemetry.jankPercentage
     )
+    val measuredGameWhitelisted = games.any {
+        it.packageName == telemetry.measuredPackage && it.isOptimized
+    }
+    val frameFps = telemetry.fps.takeIf { measuredGameWhitelisted }
+    val frameTime = telemetry.frametimeMs.takeIf { measuredGameWhitelisted }
+    val onePercentLow = telemetry.onePercentLowFps.takeIf { measuredGameWhitelisted }
+    val jank = telemetry.jankPercentage.takeIf { measuredGameWhitelisted }
+    val modeLabel = when (assessment.recommendedGameMode) {
+        "performance" -> "性能优先"
+        "standard" -> "标准模式"
+        "battery" -> "省电模式"
+        else -> "系统默认"
+    }
     val whitelisted = games.count { it.isOptimized }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         Card(
@@ -106,7 +119,7 @@ fun Snapdragon7Gen3PerformancePage(
                 }
                 Text(assessment.thermalTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.thermalAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("建议此游戏的运行模式：${assessment.recommendedGameMode}", color = NeonGreen, fontSize = 12.sp)
+                Text("建议此游戏的运行模式：${modeLabel}", color = NeonGreen, fontSize = 12.sp)
                 Text("设备 CPU 温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  GPU 温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("固件热保护始终保留；本页面不关闭温控、不伪造温度，也不对 CPU/GPU 强制超频。", color = TextMuted, fontSize = 11.sp)
             }
@@ -119,8 +132,8 @@ fun Snapdragon7Gen3PerformancePage(
                     Spacer(Modifier.width(8.dp))
                     Text("实时性能观测", color = TextPrimary, fontWeight = FontWeight.Bold)
                 }
-                Text("帧率：${telemetry.fps?.let { "%.1f".format(it) } ?: "--"}  ·  帧时间：${telemetry.frametimeMs?.let { "%.2f ms".format(it) } ?: "--"}", color = TextPrimary)
-                Text("1%低帧率：${telemetry.onePercentLowFps?.let { "%.1f".format(it) } ?: "--"}  ·  卡顿率：${telemetry.jankPercentage?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("帧率：${frameFps?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  帧时间：${frameTime?.let { "%.2f 毫秒".format(it) } ?: "--"}", color = TextPrimary)
+                Text("1%低帧率：${onePercentLow?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  卡顿率：${jank?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text("CPU 频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
                 Text(assessment.frameAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -149,7 +162,7 @@ fun Snapdragon7Gen3PerformancePage(
                             Text("为 ${game.appName} 设为性能模式")
                         }
                         OutlinedButton(onClick = { onCompileAppProfile(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
-                            Text(if (game.isCompiled) "重新预编译 ${game.appName} 应用代码" else "预编译 ${game.appName} 应用代码（AOT）")
+                            Text(if (game.isCompiled) "重新预预编译 ${game.appName} 应用代码" else "预预编译 ${game.appName} 应用代码（AOT）")
                         }
                     }
                 }
