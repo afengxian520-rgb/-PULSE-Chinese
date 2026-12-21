@@ -1,41 +1,41 @@
 <resources>
-    <string name="app_name">XZ模式</string>
-    <string name="app_full_title">XZ模式</string>
-    <string name="quick_settings_tile_label">XZ模式</string>
-    <string name="accessibility_service_name">XZ模式游戏检测</string>
-    <string name="accessibility_service_description">Detects the active foreground game so HyperBoost can apply your saved performance profile. This service is optional; Auto Tap uses Shizuku and does not need accessibility.</string>
+    <string name="app_name">XZ 模式</string>
+    <string name="app_full_title">XZ 模式</string>
+    <string name="quick_settings_tile_label">XZ 模式</string>
+    <string name="accessibility_service_name">XZ 模式游戏检测服务</string>
+    <string name="accessibility_service_description">可选的辅助功能服务，用于识别当前前台游戏并应用已保存的游戏档案。自动点击功能使用 Shizuku，不依赖此服务。</string>
     
     <!-- Shizuku & System Status -->
-    <string name="status_shizuku_authorized">Shizuku Elevated Service Active</string>
-    <string name="status_shizuku_unauthorized">Shizuku Permission Required</string>
-    <string name="status_shizuku_dead">Shizuku Service Not Running</string>
-    <string name="shizuku_instruction_title">Rootless ADB Shell Authorization</string>
-    <string name="shizuku_instruction_desc">HyperBoost uses Shizuku to execute elevated system commands (display resolution, refresh rate, Vulkan forcing, cache trimming) safely without root access.</string>
-    <string name="btn_request_shizuku">Authorize Shizuku</string>
-    <string name="btn_refresh_shizuku">Re-check Connection</string>
+    <string name="status_shizuku_authorized">Shizuku 服务已授权并运行</string>
+    <string name="status_shizuku_unauthorized">需要授予 Shizuku 权限</string>
+    <string name="status_shizuku_dead">Shizuku 服务尚未运行</string>
+    <string name="shizuku_instruction_title">Shizuku 无线调试授权指南</string>
+    <string name="shizuku_instruction_desc">XZ 模式通过 Shizuku 执行受授权的系统设置操作。功能是否可用取决于安卓版本、系统厂商和授权状态；不会强制全局 Vulkan 渲染或绕过设备温控。</string>
+    <string name="btn_request_shizuku">授予 Shizuku 权限</string>
+    <string name="btn_refresh_shizuku">重新检查连接</string>
     
     <!-- Actions -->
-    <string name="opt_fps_boost">Turbo FPS Boost</string>
-    <string name="opt_fps_boost_desc">Lock max refresh rate &amp; set high-priority performance governor</string>
-    <string name="opt_downscale">Downscale 720p</string>
-    <string name="opt_downscale_desc">Scale resolution down to 720p for sustained frame rates</string>
-    <string name="opt_reset_display">Reset Native Display</string>
-    <string name="opt_reset_display_desc">Restore native screen resolution and display density</string>
-    <string name="opt_clear_cache">Trim App Caches</string>
-    <string name="opt_clear_cache_desc">Execute pm trim-caches to free system RAM and storage buffer</string>
-    <string name="opt_vulkan">Force Vulkan Renderer</string>
-    <string name="opt_vulkan_desc">Route HWUI rendering engine through Vulkan pipeline</string>
-    <string name="opt_dns_cloudflare">Cloudflare Gaming DNS</string>
-    <string name="opt_dns_google">Google Low-Latency DNS</string>
-    <string name="opt_dns_off">Default System DNS</string>
+    <string name="opt_fps_boost">游戏性能优化</string>
+    <string name="opt_fps_boost_desc">仅在系统支持时，为指定白名单游戏请求应用级游戏模式；不会锁定全局刷新率或处理器频率。</string>
+    <string name="opt_downscale">旧版分辨率缩放（已停用）</string>
+    <string name="opt_downscale_desc">旧版分辨率缩放选项已停用；可使用恢复功能清除旧版留下的分辨率覆写。</string>
+    <string name="opt_reset_display">恢复原生显示设置</string>
+    <string name="opt_reset_display_desc">将显示分辨率和显示密度恢复为系统原始值。</string>
+    <string name="opt_clear_cache">整理应用缓存</string>
+    <string name="opt_clear_cache_desc">请求系统执行缓存维护；实际释放空间和运行内存的效果取决于系统策略。</string>
+    <string name="opt_vulkan">全局 Vulkan 渲染切换（已隔离停用）</string>
+    <string name="opt_vulkan_desc">全局渲染器无法只作用于单个应用，可能影响视频播放，因此此项不再允许启用。</string>
+    <string name="opt_dns_cloudflare">Cloudflare DNS</string>
+    <string name="opt_dns_google">Google DNS</string>
+    <string name="opt_dns_off">系统默认 DNS</string>
     
     <!-- HUD Overlay -->
-    <string name="hud_toggle_title">Real-Time Performance HUD</string>
-    <string name="hud_toggle_desc">Floating non-intrusive overlay with FPS, frametime graphs, battery temp, and RAM</string>
-    <string name="hud_crosshair_title">Tactical Gaming Crosshair</string>
-    <string name="hud_crosshair_desc">Hardware-rendered floating screen center crosshair for shooters</string>
-    <string name="btn_enable_overlay">Grant Overlay Permission</string>
-    <string name="btn_enable_accessibility">Enable Automation Service</string>
-    <string name="overlay_notification_title">HyperBoost Telemetry Active</string>
-    <string name="overlay_notification_text">Monitoring live system metrics and rendering HUD overlay.</string>
+    <string name="hud_toggle_title">实时设备性能悬浮窗</string>
+    <string name="hud_toggle_desc">显示系统可读取的帧率、帧时间、电池温度和内存数据；无法读取的指标不会伪造。</string>
+    <string name="hud_crosshair_title">游戏准星悬浮窗</string>
+    <string name="hud_crosshair_desc">在屏幕上显示可自定义的准星；需要系统悬浮窗权限。</string>
+    <string name="btn_enable_overlay">授予悬浮窗权限</string>
+    <string name="btn_enable_accessibility">启用游戏识别服务</string>
+    <string name="overlay_notification_title">XZ 模式性能监测已运行</string>
+    <string name="overlay_notification_text">正在读取系统性能数据并显示悬浮窗。</string>
 </resources>

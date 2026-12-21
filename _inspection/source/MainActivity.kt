@@ -105,7 +105,7 @@ private fun HyperBoostStartupScreen() {
         ) {
             Image(
                 painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_logo_start),
-                contentDescription = "HyperBoost",
+                contentDescription = "XZ 模式",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .width(176.dp)
@@ -269,8 +269,8 @@ class MainActivity : ComponentActivity() {
             if (!mandatory && !available) {
                 if (manual) AlertDialog.Builder(this)
                     .setTitle("当前已是最新版本")
-                    .setMessage("当前安装的 XZ 模式版本 $currentName 已是最新版本。")
-                    .setPositiveButton("OK", null)
+                    .setMessage("XZ 模式 $currentName is the latest version.")
+                    .setPositiveButton("确定", null)
                     .show()
                 return
             }
@@ -282,8 +282,8 @@ class MainActivity : ComponentActivity() {
             val notes = UpdateManager.formatReleaseNotes(update.notes).take(1200)
             val builder = AlertDialog.Builder(this)
                 .setTitle(if (mandatory) "需要更新" else "发现新版本")
-                .setMessage("XZ 模式发现新版本 ${update.version}。" +
-                    (if (mandatory) "\n\nYour installed version is no longer supported. Update to continue." else "") +
+                .setMessage("XZ 模式 ${update.version} is available." +
+                    (if (mandatory) "\n\n当前安装的版本已停止支持，请更新后继续使用。" else "") +
                     (if (notes.isNotBlank()) "\n\n$notes" else ""))
                 .setPositiveButton("下载并安装", null)
                 .setCancelable(!mandatory)
@@ -320,10 +320,10 @@ class MainActivity : ComponentActivity() {
             if (manual) AlertDialog.Builder(this)
                 .setTitle("暂时无法检查更新")
                 .setMessage(
-                    "We couldn't check for an update right now. Check your internet connection and try again later. " +
-                        "Your installed version has not been changed."
+                    "暂时无法检查更新，请检查网络连接后重试。" +
+                        "当前安装的版本未发生变化。"
                 )
-                .setPositiveButton("OK", null)
+                .setPositiveButton("确定", null)
                 // The check can fail because of the network, a rate limit, or a broken build.
                 // Whatever the cause, the user must always be able to reach a download page.
                 .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
@@ -342,9 +342,9 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("需要更新")
             .setMessage(
-                "HyperBoost Engine Pro $currentName can no longer be used. " +
-                    "Install the current version to continue.\n\n" +
-                    "If the in-app update does not work, open the download page and install the APK manually."
+                "XZ 模式 $currentName can no longer be used. " +
+                    "请安装当前版本后继续使用。\n\n" +
+                    "若应用内更新失败，请打开下载页面并手动安装 APK。"
             )
             .setCancelable(false)
             .setPositiveButton("下载并安装") { _, _ ->
@@ -367,7 +367,7 @@ class MainActivity : ComponentActivity() {
         AlertDialog.Builder(this)
             .setTitle("应用提示")
             .setMessage(notice)
-            .setPositiveButton("OK", null)
+            .setPositiveButton("确定", null)
             .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
             .show()
     }
@@ -379,8 +379,8 @@ class MainActivity : ComponentActivity() {
         } catch (_: Exception) {
             AlertDialog.Builder(this)
                 .setTitle("无法打开浏览器")
-                .setMessage("Open this address manually:\n\n$downloadPage")
-                .setPositiveButton("OK", null)
+                .setMessage("请手动打开以下地址：\n\n$downloadPage")
+                .setPositiveButton("确定", null)
                 .show()
         }
     }
@@ -402,7 +402,7 @@ class MainActivity : ComponentActivity() {
             addView(statusText)
         }
         val progressDialog = AlertDialog.Builder(this)
-            .setTitle("Downloading HyperBoost ${update.version}")
+            .setTitle("正在下载 XZ 模式 ${update.version}")
             .setView(layout)
             .setCancelable(false)
             .create()
@@ -422,9 +422,9 @@ class MainActivity : ComponentActivity() {
                     .setTitle("更新失败")
                     .setMessage(
                         (e.message ?: "无法下载或验证更新文件。") +
-                            "\n\nYou can download the APK from the release page and install it manually."
+                            "\n\n你可以从版本发布页面下载 APK 并手动安装。"
                     )
-                    .setPositiveButton("OK", null)
+                    .setPositiveButton("确定", null)
                     .setNeutralButton("打开下载页面") { _, _ -> openDownloadPage() }
                     .show()
             }
@@ -439,14 +439,14 @@ class MainActivity : ComponentActivity() {
                 val savedApk = UpdateManager.saveApkToDownloads(this, apkFile, update.version)
                 val location = savedApk?.label
                 val message = buildString {
-                    append("The update cannot overwrite the current app directly because it was signed with a different certificate ")
-                    append("(common when updating between local/debug builds and official release builds).\n\n")
+                    append("由于更新包使用了不同的签名证书，无法直接覆盖当前应用。")
+                    append("（本地调试版本与正式发布版本之间更新时可能出现此情况。）\n\n")
                     if (location != null) {
-                        append("The update was saved to:\n$location\n\n")
-                        append("To install:\n1. Uninstall the current HyperBoost app.\n2. Open Downloads and tap the APK.\n\n")
+                        append("更新文件已保存到：\n$location\n\n")
+                        append("安装步骤：\n1. 卸载当前 XZ 模式应用。\n2. 打开下载目录并点击 APK 文件。\n\n")
                     } else {
-                        append("The update is ready in app storage.\n\n")
-                        append("To install:\n1. Uninstall the current HyperBoost app.\n2. Tap Share APK and save it somewhere you can open.\n\n")
+                        append("更新文件已保存在应用存储空间。\n\n")
+                        append("安装步骤：\n1. 卸载当前 XZ 模式应用。\n2. 点击“分享安装包”，并将 APK 保存到可访问的位置。\n\n")
                     }
                     append("分享安装包不会自动完成安装。")
                 }
@@ -473,7 +473,7 @@ class MainActivity : ComponentActivity() {
                         .setTitle("无法打开安装程序")
                         .setMessage(
                             "无法打开安卓安装程序（${e.message}）。" +
-                                "You can share the APK and install it manually."
+                                "你可以分享 APK 文件并手动完成安装。"
                         )
                         .setPositiveButton("分享安装包") { _, _ -> shareApk(apkFile, update.version) }
                         .setNeutralButton("下载页面") { _, _ -> openDownloadPage() }
@@ -550,8 +550,8 @@ class MainActivity : ComponentActivity() {
         val builder = AlertDialog.Builder(this)
             .setTitle("更新未完成")
             .setMessage(
-                "Android's installer did not complete the update to $version. " +
-                    "You can open the saved APK again, share it, or check for updates again."
+                "安卓安装程序未能完成更新至 $version. " +
+                    "你可以重新打开已保存的 APK、分享安装包，或再次检查更新。"
             )
             .setOnDismissListener { pendingInstallDialogShown = false }
             .setOnCancelListener {
@@ -568,7 +568,7 @@ class MainActivity : ComponentActivity() {
                     clearPendingInstall()
                     AlertDialog.Builder(this)
                         .setTitle("无法打开安装程序")
-                        .setMessage(e.message ?: "Share the APK and install it manually.")
+                        .setMessage(e.message ?: "分享 APK 文件并手动安装。")
                         .setPositiveButton("分享安装包") { _, _ -> shareApk(apk, version) }
                         .setNegativeButton("取消", null)
                         .show()
@@ -596,12 +596,12 @@ class MainActivity : ComponentActivity() {
                 putExtra(Intent.EXTRA_STREAM, uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
-            startActivity(Intent.createChooser(send, "Share HyperBoost $version APK"))
+            startActivity(Intent.createChooser(send, "分享 XZ 模式 $version APK"))
         } catch (e: Exception) {
             AlertDialog.Builder(this)
                 .setTitle("无法分享安装包")
                 .setMessage(e.message ?: "更新文件仍保存在应用存储空间。")
-                .setPositiveButton("OK", null)
+                .setPositiveButton("确定", null)
                 .show()
         }
     }

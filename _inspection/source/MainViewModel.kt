@@ -328,7 +328,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     performanceEngine.restoreUnsafeGraphicsOverrides(
                         restoreRefreshRate = !_isGlobalHighRefreshActive.value
                     ).onFailure {
-                        _userFeedbackMessage.emit("Old graphics overrides could not be fully restored: " + it.message)
+                        _userFeedbackMessage.emit("旧版全局图形设置未能完全恢复：" + it.message)
                     }
                     syncStateFromDevice()
                     cleanupLegacyDisplayOverride()
@@ -352,7 +352,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (overridden && legacyKeys.isNotEmpty()) {
                 performanceEngine.resetDisplayResolution()
                 performanceEngine.resetDisplayDensity()
-                _userFeedbackMessage.emit("Removed a display override left by the earlier render-scale build.")
+                _userFeedbackMessage.emit("已清除旧版显示缩放功能留下的分辨率设置。")
             }
             if (legacyKeys.isNotEmpty()) {
                 gamePrefs.edit().apply { legacyKeys.forEach { remove(it) } }.apply()
@@ -368,7 +368,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             // Clean up a legacy thermal override from older builds; this version never enables it.
             if (s.thermalOverride) {
                 performanceEngine.setThermalOverride(false).onSuccess {
-                    _userFeedbackMessage.emit("Legacy thermal override cleared; device firmware thermal protection remains active.")
+                    _userFeedbackMessage.emit("已清除旧版温控覆写；设备固件温控保护仍保持启用。")
                 }
             }
         }
@@ -715,7 +715,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val target = globalHighRefreshTargetHz()
             performanceEngine.lockRefreshRate(target.toFloat())
                 .onSuccess { _selectedRefreshRate.value = target }
-                .onFailure { problems += "Global high refresh reapply: ${it.message}" }
+                .onFailure { problems += "重新应用全局高刷新率失败：${it.message}" }
         }
 
         // Show the REAL state after restoring (not an assumption), so the switches never lie.
@@ -738,8 +738,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
         refreshAdvanced()
         _userFeedbackMessage.emit(
-            if (problems.isEmpty()) "System restored to your original settings."
-            else "Restored with ${problems.size} issue(s): ${problems.first()}"
+            if (problems.isEmpty()) "已恢复到操作前保存的原始设置。"
+            else "已执行恢复，但仍有 ${problems.size} issue(s): ${problems.first()}"
         )
     }
 
@@ -819,11 +819,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Turns Battery Saver off, then measures the gyroscope's real sample rate. */
     fun runGyroCheck() = runAction("Gyro check") {
         val saver = performanceEngine.turnOffBatterySaver()
-        val prefix = if (saver.isSuccess) "Battery Saver off. " else "Could not turn Battery Saver off. "
+        val prefix = if (saver.isSuccess) "省电模式已关闭。" else "Could not turn 省电模式已关闭。"
         val reading = GyroProbe.measure(context)
         val hz = reading.hz
         if (hz == null) Result.failure<String>(RuntimeException(prefix + reading.note))
-        else Result.success(prefix + "Gyro runs at about ${hz.roundToInt()} Hz. " + reading.note)
+        else Result.success(prefix + "陀螺仪采样频率约为 ${hz.roundToInt()} Hz. " + reading.note)
     }
 
     /** Loads the user-installed apps and which of them are frozen. System and protected apps are never listed. */
@@ -891,7 +891,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             shizukuStatus.value != ShizukuManager.ShizukuStatus.AUTHORIZED ->
                 emitMessage("自动点击需要 Shizuku，请先启动 Shizuku 并授权 XZ 模式。")
             else -> runCatching { context.startService(AutoTapService.intentFor(context, config)) }
-                .onFailure { emitMessage("Could not start auto tap: ${it.message}") }
+                .onFailure { emitMessage("无法启动自动点击：${it.message}") }
         }
     }
 
@@ -1393,15 +1393,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun copyDiagnostics() {
         val t = _telemetryState.value
-        val adv = _advancedActive.value.joinToString().ifBlank { "none" }
+        val adv = _advancedActive.value.joinToString().ifBlank { "无" }
         val report = buildString {
-            appendLine("HyperBoost Engine Pro report")
-            appendLine("Device: ${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
-            appendLine("Display: ${t.displayResolution} @ ${t.refreshRateHz} Hz; global high refresh=${_isGlobalHighRefreshActive.value}")
-            appendLine("RAM: ${t.ramUsedMb}/${t.ramTotalMb} MB")
-            appendLine("Temps: CPU ${t.cpuTempCelsius ?: "--"} C, GPU ${t.gpuTempCelsius ?: "--"} C, battery ${t.batteryTempCelsius ?: "--"} C")
-            appendLine("Shizuku: ${shizukuStatus.value} (v${shizukuVersion.value})")
-            appendLine("Core boosters active: ${activeBoostersCount.value}; advanced: $adv")
+            appendLine("XZ 模式设备报告")
+            appendLine("设备：${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}, Android ${android.os.Build.VERSION.RELEASE} (API ${android.os.Build.VERSION.SDK_INT})")
+            appendLine("显示：${t.displayResolution} @ ${t.refreshRateHz} Hz; 全局高刷新率=${_isGlobalHighRefreshActive.value}")
+            appendLine("内存：${t.ramUsedMb}/${t.ramTotalMb} MB")
+            appendLine("温度：处理器 ${t.cpuTempCelsius ?: "--"} C, GPU ${t.gpuTempCelsius ?: "--"} C, battery ${t.batteryTempCelsius ?: "--"} C")
+            appendLine("Shizuku：${shizukuStatus.value} (v${shizukuVersion.value})")
+            appendLine("核心优化模块：${activeBoostersCount.value}; advanced: $adv")
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
         clipboard.setPrimaryClip(android.content.ClipData.newPlainText("HyperBoost report", report))
@@ -1458,8 +1458,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 guardRestoreHz = previous
                 _selectedRefreshRate.value = 60
                 _userFeedbackMessage.emit(
-                    if (hot) "Stability Guard: device is hot, refresh capped at 60 Hz."
-                    else "Stability Guard: battery is low, refresh capped at 60 Hz."
+                    if (hot) "设备温度偏高，稳定性保护已将屏幕刷新率限制为 60 Hz。"
+                    else "电量偏低，稳定性保护已将屏幕刷新率限制为 60 Hz。"
                 )
             }
         } else if (guardRestoreHz != null && cool && !lowBattery) {

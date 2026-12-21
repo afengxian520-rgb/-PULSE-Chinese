@@ -8,6 +8,8 @@ import android.util.Log
 import com.hyperboost.engine.telemetry.FrameParsers
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Executes system tuning through rootless (Shizuku / ADB-level) shell commands.
@@ -46,6 +48,9 @@ class PerformanceEngine(
 
     private val appContext = context.applicationContext
     private val prefs = appContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    // All per-package Game Mode changes and restores share this lock.
+    private val gameModeMutex = Mutex()
 
     data class DisplayConfig(
         val physicalWidth: Int,
@@ -302,12 +307,12 @@ class PerformanceEngine(
      * these reset paths remain for "Restore" and for cleaning up overrides from older builds.
      */
     suspend fun resetDisplayResolution(): Result<String> =
-        exec("wm size reset", "Display resolution reset to native.", "Failed to reset resolution")
+        exec("wm size reset", "显示分辨率已恢复为原生值。", "恢复显示分辨率失败")
             .onSuccess { markApplied("display", false) }
 
     /** Reset display density (DPI) to native. */
     suspend fun resetDisplayDensity(): Result<String> =
-        exec("wm density reset", "Display density reset to default.", "Failed to reset density")
+        exec("wm density reset", "显示密度已恢复为系统默认值。", "恢复显示密度失败")
             .onSuccess { markApplied("display", false) }
 
     /** Lock screen refresh rate (e.g. 60 / 90 / 120 / 144 Hz). */
@@ -328,7 +333,7 @@ class PerformanceEngine(
 
     /** Restore the user's original (usually dynamic) refresh-rate behaviour. */
     suspend fun resetRefreshRate(): Result<String> = runAll(
-        "Variable refresh rate restored.",
+        "已恢复系统自适应刷新率。",
         { restoreSetting("system", "peak_refresh_rate") },
         { restoreSetting("system", "min_refresh_rate") }
     )
@@ -345,11 +350,11 @@ class PerformanceEngine(
     suspend fun forceVulkanRenderer(enable: Boolean): Result<String> {
         if (enable) {
             return Result.failure(UnsupportedOperationException(
-                "Global Vulkan forcing is disabled because it cannot be isolated to one app."
+                "全局 Vulkan 强制已停用，因为无法将其限制到单个应用。"
             ))
         }
         return runAll(
-            "Default renderer restored (restart apps to apply).",
+            "默认图形渲染器已恢复；重新打开应用后生效。",
             { restoreProp("debug.hwui.renderer") },
             { restoreProp("debug.renderengine.backend") }
         ).onSuccess { markApplied("vulkan", false) }
@@ -359,11 +364,11 @@ class PerformanceEngine(
     suspend fun setSurfaceFlingerLowLatency(enable: Boolean): Result<String> {
         if (enable) {
             return Result.failure(UnsupportedOperationException(
-                "Global SurfaceFlinger buffer-latching override is disabled to protect video composition."
+                "全局 SurfaceFlinger 缓冲区覆写已停用，以保护视频合成兼容性。"
             ))
         }
         return runAll(
-            "SurfaceFlinger standard sync restored.",
+            "SurfaceFlinger 标准同步设置已恢复。",
             { restoreProp("debug.sf.latch_unsignaled") },
             { restoreProp("debug.sf.early_app_phase_offset_ns") },
             { restoreProp("debug.sf.early_gl_app_phase_offset_ns") }
@@ -378,7 +383,7 @@ class PerformanceEngine(
     suspend fun restoreUnsafeGraphicsOverrides(restoreRefreshRate: Boolean): Result<String> {
         val result = if (restoreRefreshRate) {
             runAll(
-                "Previous global graphics overrides restored.",
+                "旧版全局图形设置已恢复。",
                 { restoreProp("debug.hwui.renderer") },
                 { restoreProp("debug.renderengine.backend") },
                 { restoreProp("debug.sf.latch_unsignaled") },
@@ -389,7 +394,7 @@ class PerformanceEngine(
             )
         } else {
             runAll(
-                "Previous global graphics overrides restored.",
+                "旧版全局图形设置已恢复。",
                 { restoreProp("debug.hwui.renderer") },
                 { restoreProp("debug.renderengine.backend") },
                 { restoreProp("debug.sf.latch_unsignaled") },
@@ -410,7 +415,7 @@ class PerformanceEngine(
     /** Window / transition / animator scales (0.0 = instant, 1.0 = default). */
     suspend fun setWindowAnimationScale(scale: Float): Result<String> {
         if (scale < 0f || scale > 10f) return Result.failure(IllegalArgumentException("Bad animation scale"))
-        val okMsg = if (scale == 0f) "Zero animation speed enabled (Instant response)." else "Animation speed set to ${scale}x."
+        val okMsg = if (scale == 0f) "窗口动画已关闭。" else "Animation speed set to ${scale}x."
         return runAll(
             okMsg,
             { putSetting("global", "window_animation_scale", scale.toString()) },
@@ -421,7 +426,7 @@ class PerformanceEngine(
 
     /** Restore the user's own animation scales. */
     suspend fun restoreWindowAnimationScale(): Result<String> = runAll(
-        "Animation speed restored.",
+        "窗口动画已恢复为系统原始设置。",
         { restoreSetting("global", "window_animation_scale") },
         { restoreSetting("global", "transition_animation_scale") },
         { restoreSetting("global", "animator_duration_scale") }
@@ -441,7 +446,7 @@ class PerformanceEngine(
                 onSuccess = {
                     markApplied("touch", true)
                     Result.success(
-                        "Touch prediction enabled and verified. Unverified global debounce tweaks were left untouched."
+                        "触控预测设置已写入并验证；未修改未经验证的全局触控参数。"
                     )
                 },
                 onFailure = {
@@ -456,7 +461,7 @@ class PerformanceEngine(
             )
         }
         return runAll(
-            "Touch options restored.",
+            "触控相关设置已恢复。",
             { restoreSetting("system", "pointer_speed") },
             { restoreSetting("system", "touch_prediction_status") },
             { restoreSetting("secure", "long_press_timeout") },
@@ -484,7 +489,7 @@ class PerformanceEngine(
                     markApplied("wifi", true)
                     Result.success(
                         if (lowLatency) {
-                            "Wi-Fi low-latency mode enabled and verified."
+                            "Wi-Fi 低延迟模式已启用并确认。"
                         } else {
                             "Wi-Fi power-save setting applied. The extra low-latency command is not supported on this ROM."
                         }
@@ -502,7 +507,7 @@ class PerformanceEngine(
             )
         }
         return runAll(
-            "Wi-Fi standard power saving restored.",
+            "Wi-Fi 标准省电策略已恢复。",
             { restoreSetting("global", "wifi_suspend_optimizations_enabled") },
             { restoreSetting("global", "wifi_scan_always_enabled") },
             {
@@ -519,7 +524,7 @@ class PerformanceEngine(
     suspend fun setPrivateDns(hostname: String?): Result<String> {
         if (hostname.isNullOrBlank()) {
             return runAll(
-                "Private DNS restored (system default).",
+                "私人 DNS 已恢复为系统默认设置。",
                 { restoreSetting("global", "private_dns_mode") },
                 { restoreSetting("global", "private_dns_specifier") }
             )
@@ -613,7 +618,7 @@ class PerformanceEngine(
             }
             val r = exec(
                 "cmd notification set_dnd priority",
-                "Do Not Disturb ON — no popups mid-game.",
+                "游戏勿扰模式已开启。",
                 "Failed to change Do Not Disturb"
             )
             if (r.isFailure) return r
@@ -626,7 +631,7 @@ class PerformanceEngine(
         }
         val orig = prefs.getInt("dnd_orig", 0)
         val mode = when (orig) { 1 -> "priority"; 2 -> "none"; 3 -> "alarms"; else -> "off" }
-        val r = exec("cmd notification set_dnd $mode", "Do Not Disturb restored.", "Failed to restore Do Not Disturb")
+        val r = exec("cmd notification set_dnd $mode", "游戏勿扰模式已恢复。", "Failed to restore Do Not Disturb")
         if (r.isSuccess) markApplied("dnd", false)
         return r
     }
@@ -640,11 +645,11 @@ class PerformanceEngine(
             return Result.failure(UnsupportedOperationException("Phantom-process limit only exists on Android 12+"))
         }
         return (if (enable) runAll(
-            "Phantom-process protection setting and process limit applied.",
+            "后台进程保护设置已应用。",
             { putSetting("global", "settings_enable_monitor_phantom_procs", "false") },
             { putDeviceConfig("activity_manager", "max_phantom_processes", "2147483647") }
         ) else runAll(
-            "Phantom-process settings restored to their original values.",
+            "后台进程保护设置已恢复为原始值。",
             { restoreSetting("global", "settings_enable_monitor_phantom_procs") },
             { restoreDeviceConfig("activity_manager", "max_phantom_processes") }
         )).onSuccess { markApplied("phantom", enable) }
@@ -653,26 +658,26 @@ class PerformanceEngine(
     /** Toggle Battery Saver and Adaptive Battery policies; this does not set CPU frequency limits. */
     suspend fun setBatteryThrottlingOff(enable: Boolean): Result<String> =
         (if (enable) runAll(
-            "Battery Saver and Adaptive Battery restrictions disabled and verified.",
+            "省电模式与自适应电池限制已关闭并验证。",
             { putSetting("global", "low_power", "0") },
             { putSetting("global", "adaptive_battery_management_enabled", "0") }
         ) else runAll(
-            "Battery throttling settings restored.",
+            "电池管理设置已恢复。",
             { restoreSetting("global", "low_power") },
             { restoreSetting("global", "adaptive_battery_management_enabled") }
         )).onSuccess { markApplied("battery", enable) }
 
     /** Kill all cached background processes to free RAM (foreground app is untouched). */
     suspend fun killBackgroundApps(): Result<String> =
-        exec("am kill-all", "Cached background processes cleared.", "Failed to clear background apps")
+        exec("am kill-all", "系统已请求清理缓存后台进程。", "清理后台应用失败")
 
     /** Trim cached app data. */
     suspend fun trimSystemCaches(): Result<String> =
-        exec("pm trim-caches 5000000000", "System app caches trimmed successfully.", "Failed to trim caches", 120_000L)
+        exec("pm trim-caches 5000000000", "系统应用缓存整理命令已完成。", "整理系统缓存失败", 120_000L)
 
     /** Run the idle-maintenance job now: fstrim + background dexopt for faster storage and app starts. */
     suspend fun runStorageMaintenance(): Result<String> = runAll(
-        "Storage TRIM & background dexopt triggered.",
+        "已请求存储维护与后台应用代码优化。",
         {
             shell.execute("sm idle-maint run", ShizukuShellExecutor.LONG_TIMEOUT_MS).mapCatching {
                 if (it.exitCode != 0) throw RuntimeException("sm idle-maint: ${it.errorText()}")
@@ -735,70 +740,75 @@ class PerformanceEngine(
     )
 
     /**
-     * Set Android Game Mode for one package. Before the first override, read and save that
-     * package's current mode. If the original mode cannot be read, do not risk changing it.
+     * Set Android Game Mode for one package. Snapshot the current OEM mode before the first
+     * override. Serialize all changes so a delayed thermal request cannot overtake an exit restore.
      */
-    suspend fun setAndroidGameMode(packageName: String, mode: String = "performance"): Result<String> {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            return Result.failure(UnsupportedOperationException("安卓游戏模式需要 Android 12 或更新版本"))
-        }
-        val validation = runCatching {
-            requirePackage(packageName)
-            require(mode in setOf("standard", "performance", "battery", "custom")) { "Invalid game mode" }
-        }
-        if (validation.isFailure) {
-            return Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package or game mode"))
-        }
-
-        val originalKey = "gamemode/original/$packageName"
-        val alreadyTracked = packageName in trackedPackages("gamemode")
-        if (!prefs.contains(originalKey)) {
-            val modeOutput = readOut("cmd game list-modes $packageName")
-            val originalMode = modeOutput?.let {
-                Regex("current mode:\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
-                    .find(it)?.groupValues?.get(1)?.lowercase()
+    suspend fun setAndroidGameMode(packageName: String, mode: String = "performance"): Result<String> =
+        gameModeMutex.withLock {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                return@withLock Result.failure(UnsupportedOperationException("安卓游戏模式需要 Android 12 或更新版本"))
             }
-            if (originalMode == null || originalMode == "unsupported") {
-                return Result.failure(UnsupportedOperationException(
-                    "系统无法读取 $packageName 原来的游戏模式；为保护原设置，本次不修改。"
-                ))
+            val validation = runCatching {
+                requirePackage(packageName)
+                require(mode in setOf("standard", "performance", "battery", "custom")) { "Invalid game mode" }
             }
-            prefs.edit().putString(originalKey, originalMode).apply()
+            if (validation.isFailure) {
+                return@withLock Result.failure(
+                    validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package or game mode")
+                )
+            }
+
+            val originalKey = "gamemode/original/$packageName"
+            val alreadyTracked = packageName in trackedPackages("gamemode")
+            if (!prefs.contains(originalKey)) {
+                val modeOutput = readOut("cmd game list-modes $packageName")
+                val originalMode = modeOutput?.let {
+                    Regex("current mode:\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
+                        .find(it)?.groupValues?.get(1)?.lowercase()
+                }
+                if (originalMode == null || originalMode == "unsupported") {
+                    return@withLock Result.failure(UnsupportedOperationException(
+                        "系统无法读取 $packageName 原来的游戏模式；为保护原设置，本次不修改。"
+                    ))
+                }
+                prefs.edit().putString(originalKey, originalMode).apply()
+            }
+
+            val result = exec(
+                "cmd game mode $mode $packageName",
+                "已为 $packageName 请求 $mode 游戏模式。",
+                "系统不支持或未接受该游戏模式请求"
+            ).onSuccess {
+                trackPackage("gamemode", packageName)
+            }
+            if (result.isFailure && !alreadyTracked) {
+                prefs.edit().remove(originalKey).apply()
+            }
+            result
         }
 
-        val result = exec(
-            "cmd game mode $mode $packageName",
-            "已为 $packageName 请求 $mode 游戏模式。",
-            "系统不支持或未接受该游戏模式请求"
-        ).onSuccess {
-            trackPackage("gamemode", packageName)
+    /** Restore the exact Game Mode captured before XZ first changed this package. */
+    suspend fun resetAndroidGameMode(packageName: String): Result<String> =
+        gameModeMutex.withLock {
+            val validation = runCatching { requirePackage(packageName) }
+            if (validation.isFailure) {
+                return@withLock Result.failure(
+                    validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package name")
+                )
+            }
+            if (packageName !in trackedPackages("gamemode")) {
+                return@withLock Result.success("$packageName 没有 XZ 留下的游戏模式覆写。")
+            }
+            val originalMode = prefs.getString("gamemode/original/$packageName", null) ?: "standard"
+            exec(
+                "cmd game mode $originalMode $packageName",
+                "$packageName 已恢复原来的 $originalMode 游戏模式。",
+                "恢复该游戏原有模式失败"
+            ).onSuccess {
+                untrackPackage("gamemode", packageName)
+                prefs.edit().remove("gamemode/original/$packageName").apply()
+            }
         }
-        if (result.isFailure && !alreadyTracked) {
-            prefs.edit().remove(originalKey).apply()
-        }
-        return result
-    }
-
-    /** Restore the exact mode captured before XZ first changed this package. */
-    suspend fun resetAndroidGameMode(packageName: String): Result<String> {
-        val validation = runCatching { requirePackage(packageName) }
-        if (validation.isFailure) {
-            return Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package name"))
-        }
-        if (packageName !in trackedPackages("gamemode")) {
-            return Result.success("$packageName 没有 XZ 留下的游戏模式覆写。")
-        }
-        val originalMode = prefs.getString("gamemode/original/$packageName", null)
-            ?: "standard"
-        return exec(
-            "cmd game mode $originalMode $packageName",
-            "$packageName 已恢复原来的 $originalMode 游戏模式。",
-            "恢复该游戏原有模式失败"
-        ).onSuccess {
-            untrackPackage("gamemode", packageName)
-            prefs.edit().remove("gamemode/original/$packageName").apply()
-        }
-    }
 
     /** Put a non-essential background package into the restricted standby bucket. */
     suspend fun restrictBackgroundApp(packageName: String): Result<String> = runCatching {
@@ -861,10 +871,10 @@ class PerformanceEngine(
             return Result.failure(UnsupportedOperationException("Window blur control needs Android 12+"))
         }
         return (if (enable) runAll(
-            "Window blurs disabled (less GPU work per frame).",
+            "窗口背景模糊已关闭，可减少部分界面绘制负担。",
             { putSetting("global", "disable_window_blurs", "1") }
         ) else runAll(
-            "Window blurs restored.",
+            "窗口背景模糊已恢复。",
             { restoreSetting("global", "disable_window_blurs") }
         )).onSuccess { markApplied("blur", enable) }
     }
@@ -879,10 +889,10 @@ class PerformanceEngine(
         }
         return flagged("freezer", enable) {
             if (enable) runAll(
-                "Cached apps freezer enabled.",
+                "后台缓存应用冻结功能已启用。",
                 { putSetting("global", "cached_apps_freezer", "enabled") }
             ) else runAll(
-                "Cached apps freezer restored.",
+                "后台缓存应用冻结设置已恢复。",
                 { restoreSetting("global", "cached_apps_freezer") }
             )
         }
@@ -891,10 +901,10 @@ class PerformanceEngine(
     /** Stops the screen from changing brightness automatically during a session. */
     suspend fun setAdaptiveBrightnessOff(enable: Boolean): Result<String> = flagged("brightness", enable) {
         if (enable) runAll(
-            "Adaptive brightness off.",
+            "自动亮度已关闭。",
             { putSetting("system", "screen_brightness_mode", "0") }
         ) else runAll(
-            "Adaptive brightness restored.",
+            "自动亮度设置已恢复。",
             { restoreSetting("system", "screen_brightness_mode") }
         )
     }
@@ -902,10 +912,10 @@ class PerformanceEngine(
     /** Shows Android's refresh-rate overlay (developer display option). */
     suspend fun setShowRefreshRate(enable: Boolean): Result<String> = flagged("showhz", enable) {
         if (enable) runAll(
-            "Refresh-rate overlay on.",
+            "屏幕刷新率显示已开启。",
             { putSetting("system", "show_refresh_rate", "1") }
         ) else runAll(
-            "Refresh-rate overlay restored.",
+            "屏幕刷新率显示设置已恢复。",
             { restoreSetting("system", "show_refresh_rate") }
         )
     }
@@ -918,12 +928,12 @@ class PerformanceEngine(
     suspend fun setThermalOverride(enable: Boolean): Result<String> {
         if (enable) {
             return Result.failure(UnsupportedOperationException(
-                "Thermal override is disabled. Honor firmware thermal protection to prevent overheating."
+                "温控覆写功能已停用；设备温控必须由固件管理，以避免过热。"
             ))
         }
         return exec(
             "cmd thermalservice reset",
-            "Device thermal protection restored to firmware control.",
+            "设备温控已恢复为固件管理。",
             "Failed to reset legacy thermal override"
         ).onSuccess { markApplied("thermal", false) }
     }
@@ -1052,7 +1062,7 @@ class PerformanceEngine(
         val r = exec(
             if (enable) "device_config put activity_manager max_cached_processes 64"
             else "device_config delete activity_manager max_cached_processes",
-            if (enable) "Up to 64 apps stay cached in memory." else "Cached-app limit restored.",
+            if (enable) "Up to 64 apps stay cached in memory." else "后台缓存应用数量限制已恢复。",
             "Cached-app limit is not supported on this device"
         )
         if (r.isFailure) return r
@@ -1072,8 +1082,8 @@ class PerformanceEngine(
 
     /** Screen stays on while plugged in (AC + USB + wireless). */
     suspend fun setStayAwakeWhileCharging(enable: Boolean): Result<String> = flagged("stayawake", enable) {
-        if (enable) runAll("Screen stays on while charging.", { putSetting("global", "stay_on_while_plugged_in", "7") })
-        else runAll("Screen behaviour while charging restored.", { restoreSetting("global", "stay_on_while_plugged_in") })
+        if (enable) runAll("设备充电时将保持屏幕常亮。", { putSetting("global", "stay_on_while_plugged_in", "7") })
+        else runAll("充电时的屏幕行为已恢复。", { restoreSetting("global", "stay_on_while_plugged_in") })
     }
 
     /** Custom screen-off timeout; null restores the user's own value. */
@@ -1083,18 +1093,18 @@ class PerformanceEngine(
         }
         return flagged("timeout", ms != null) {
             if (ms != null) runAll("Screen timeout set to ${ms / 1000} s.", { putSetting("system", "screen_off_timeout", ms.toString()) })
-            else runAll("Screen timeout restored.", { restoreSetting("system", "screen_off_timeout") })
+            else runAll("屏幕休眠时间已恢复。", { restoreSetting("system", "screen_off_timeout") })
         }
     }
 
     /** Locks rotation to landscape (games that don't rotate cleanly on their own). */
     suspend fun setLandscapeLock(enable: Boolean): Result<String> = flagged("landscape", enable) {
         if (enable) runAll(
-            "Rotation locked to landscape.",
+            "屏幕方向已锁定为横屏。",
             { putSetting("system", "accelerometer_rotation", "0") },
             { putSetting("system", "user_rotation", "1") }
         ) else runAll(
-            "Auto-rotate restored.",
+            "自动旋转设置已恢复。",
             { restoreSetting("system", "accelerometer_rotation") },
             { restoreSetting("system", "user_rotation") }
         )
@@ -1107,7 +1117,7 @@ class PerformanceEngine(
             { putSetting("global", "ble_scan_always_enabled", "0") },
             { soft { putSetting("global", "mobile_data_always_on", "0") } }
         ) else runAll(
-            "Radio behaviour restored.",
+            "无线网络后台行为已恢复。",
             { restoreSetting("global", "ble_scan_always_enabled") },
             { restoreSetting("global", "mobile_data_always_on") }
         )
@@ -1116,11 +1126,11 @@ class PerformanceEngine(
     /** Touch dots + coordinate bar. Handy for finding Auto Tap X/Y. */
     suspend fun setTouchOverlay(enable: Boolean): Result<String> = flagged("touchoverlay", enable) {
         if (enable) runAll(
-            "Touch overlay on. Use the coordinates for Auto Tap.",
+            "触控位置显示已开启，可查看自动点击坐标。",
             { putSetting("system", "show_touches", "1") },
             { putSetting("system", "pointer_location", "1") }
         ) else runAll(
-            "Touch overlay off.",
+            "触控位置显示已关闭。",
             { restoreSetting("system", "show_touches") },
             { restoreSetting("system", "pointer_location") }
         )
@@ -1129,18 +1139,18 @@ class PerformanceEngine(
     // ---- Visuals ----
 
     suspend fun setNightLight(enable: Boolean): Result<String> = flagged("nightlight", enable) {
-        if (enable) runAll("Night Light on.", { putSetting("secure", "night_display_activated", "1") })
-        else runAll("Night Light restored.", { restoreSetting("secure", "night_display_activated") })
+        if (enable) runAll("夜间护眼模式已开启。", { putSetting("secure", "night_display_activated", "1") })
+        else runAll("夜间护眼模式已恢复。", { restoreSetting("secure", "night_display_activated") })
     }
 
     /** Monochrome display: calmer on the eyes and lower OLED draw. */
     suspend fun setGrayscale(enable: Boolean): Result<String> = flagged("grayscale", enable) {
         if (enable) runAll(
-            "Grayscale display on.",
+            "灰度显示已开启。",
             { putSetting("secure", "accessibility_display_daltonizer", "0") },
             { putSetting("secure", "accessibility_display_daltonizer_enabled", "1") }
         ) else runAll(
-            "Colors restored.",
+            "屏幕颜色设置已恢复。",
             { restoreSetting("secure", "accessibility_display_daltonizer_enabled") },
             { restoreSetting("secure", "accessibility_display_daltonizer") }
         )
@@ -1158,7 +1168,7 @@ class PerformanceEngine(
                 { putSetting("secure", "reduce_bright_colors_level", level.toString()) },
                 { putSetting("secure", "reduce_bright_colors_activated", "1") }
             ) else runAll(
-                "Extra Dim off.",
+                "额外调暗已关闭。",
                 { restoreSetting("secure", "reduce_bright_colors_activated") },
                 { restoreSetting("secure", "reduce_bright_colors_level") }
             )
@@ -1172,7 +1182,7 @@ class PerformanceEngine(
         }
         return flagged("font", scale != null) {
             if (scale != null) runAll("Font size set to ${scale}x.", { putSetting("system", "font_scale", scale.toString()) })
-            else runAll("Font size restored.", { restoreSetting("system", "font_scale") })
+            else runAll("系统字体大小已恢复。", { restoreSetting("system", "font_scale") })
         }
     }
 
@@ -1187,11 +1197,11 @@ class PerformanceEngine(
                     .find(readOut("cmd uimode night").orEmpty())?.groupValues?.get(1)?.lowercase() ?: "auto"
                 prefs.edit().putString("uimode_orig", current).apply()
             }
-            return exec("cmd uimode night yes", "Dark theme forced on (saves power on OLED).", "Dark theme is not supported here")
+            return exec("cmd uimode night yes", "系统深色主题已开启。", "Dark theme is not supported here")
                 .onSuccess { markApplied("forcedark", true) }
         }
         val original = prefs.getString("uimode_orig", "auto") ?: "auto"
-        return exec("cmd uimode night $original", "Original theme restored.", "Failed to restore the theme")
+        return exec("cmd uimode night $original", "系统原有主题设置已恢复。", "Failed to restore the theme")
             .onSuccess { markApplied("forcedark", false) }
     }
 
@@ -1294,19 +1304,21 @@ class PerformanceEngine(
             if (SAFE_PACKAGE.matches(pkg)) shell.execute("dumpsys deviceidle whitelist -$pkg")
         }
         clearTracked("doze")
-        for (pkg in trackedPackages("gamemode")) {
-            if (!SAFE_PACKAGE.matches(pkg)) {
-                problems += "游戏包名无效，未能恢复游戏模式"
-                continue
-            }
-            val originalMode = prefs.getString("gamemode/original/$pkg", null) ?: "standard"
-            val restored = shell.execute("cmd game mode $originalMode $pkg")
-                .getOrNull()?.exitCode == 0
-            if (restored) {
-                untrackPackage("gamemode", pkg)
-                prefs.edit().remove("gamemode/original/$pkg").apply()
-            } else {
-                problems += "未能将 $pkg 恢复为原来的游戏模式"
+        gameModeMutex.withLock {
+            for (pkg in trackedPackages("gamemode")) {
+                if (!SAFE_PACKAGE.matches(pkg)) {
+                    problems += "游戏包名无效，未能恢复游戏模式"
+                } else {
+                    val originalMode = prefs.getString("gamemode/original/$pkg", null) ?: "standard"
+                    val restored = shell.execute("cmd game mode $originalMode $pkg")
+                        .getOrNull()?.exitCode == 0
+                    if (restored) {
+                        untrackPackage("gamemode", pkg)
+                        prefs.edit().remove("gamemode/original/$pkg").apply()
+                    } else {
+                        problems += "未能将 $pkg 恢复为原来的游戏模式"
+                    }
+                }
             }
         }
         for (pkg in trackedPackages("bucket")) {
