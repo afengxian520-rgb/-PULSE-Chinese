@@ -719,3 +719,15 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - 之前 Run #94 的竖屏 7.3 APK 不是本次横屏成品。
 
 **下一项明确任务：将独立补丁脚本与正确的视频派生资源提交到 xz-landscape-startup-7-3，接入现有 build workflow，然后等待真实 CI 的测试、编译、APK 内视频哈希与 artifact 上传全部通过。**
+
+
+## 12.10 横屏改造复核更新（2026-12-21）
+
+- 已重新核对用户上传的 `VID_20261221_170536.mp4`，与交接原片 SHA-256 完全相同：`49b5f08215adf3809ec18f5e4d69c01b4a39c7ce8cd1e08418da49e9a8682826`。
+- 派生启动资源仍为 878×1920 / 60fps / H.264 + AAC 双声道，SSIM All=`0.998279`；资源 SHA-256：`76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981`。
+- 本地源码副本的横屏主页继续调整：顶部两枚快捷入口、游戏图标横列、搜索与头像，主展示区改为游戏图标背景裁切+暗色渐变，并显示真实白名单状态；启动仍调用原 `viewModel.launchGame(game)`。
+- 本地横屏补丁脚本 SHA-256：`9d22930dd931e2ec2b033c819665f7326aa945bbe564711575600b3a3c46cdfe`。在已含旧横屏代码的源码副本上连续运行两次通过；`core/PerformanceEngine.kt` 与 `ui/MainViewModel.kt` 未被本轮横屏更新改动。
+- 本地更新源码包 SHA-256：`36cc2d32577508d88dfb48b1b2ed63a3b1f4bdbe8acba4eec897526dc45a9658`。
+- 本地 Gradle 构建再次尝试，仍在下载 Gradle 9.3.1 时因 `UnknownHostException: services.gradle.org` 失败；未进入 Kotlin 编译，单元测试和 APK 组装均未完成。
+- **重要：横屏脚本和视频资源本轮仍未正式提交到 GitHub 工作分支；当前没有新的横屏 Actions run，也没有横屏 APK。** 本节只记录复核，不代表 CI 已通过。
+- 用户已获得本地更新交接包，包含源码 ZIP、补丁脚本、原视频、派生视频、校验清单和 CI 接入步骤。
