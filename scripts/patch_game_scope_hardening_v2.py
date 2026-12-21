@@ -74,6 +74,88 @@ if "private suspend fun applyXzModeBundle()" in vm:
     raise SystemExit("Legacy no-argument global XZ helper remains")
 if "private suspend fun applyXzModeBundle(game: GameProfile)" not in vm:
     raise SystemExit("Package-scoped XZ apply method missing")
+
+# Make gyro diagnostics read-only: never change Battery Saver to gather a measurement.
+gyroStart = "    fun runGyroCheck() = runAction(\"Gyro check\") {"
+gyroEnd = "    /** Loads the user-installed apps and which of them are frozen."
+gyroBody = '''    /** Read-only sensor diagnostic; it uses the current power policy unchanged. */
+    fun runGyroCheck() = runAction("Gyro check") {
+        val reading = GyroProbe.measure(context)
+        val hz = reading.hz
+        if (hz == null) Result.failure<String>(RuntimeException("陀螺仪暂时无法读取：" + reading.note))
+        else Result.success("当前电源策略下，陀螺仪采样频率约为 " + hz.roundToInt() + " Hz。 " + reading.note)
+    }
+
+'''
+if gyroStart in vm:
+    vm = region(vm, gyroStart, gyroEnd, gyroBody, "replace read-only gyro diagnostic")
+elif "当前电源策略下，陀螺仪采样频率" not in vm:
+    raise SystemExit("Gyro diagnostic anchor missing")
+
+helper = '''    private fun isForegroundWhitelistedGame(): Boolean {
+        val packageName = telemetryHub.foregroundPackage.value ?: return false
+        return packageName == activeProfilePackage &&
+            _installedGames.value.any { it.packageName == packageName && it.isOptimized }
+    }
+
+    private fun stopGameOnlyTools() {
+        if (AutoTapService.isRunning.value) stopAutoTap()
+        if (OverlayHudService.isHudRunning.value) {
+            context.startService(Intent(context, OverlayHudService::class.java).apply {
+                action = OverlayHudService.ACTION_STOP_HUD
+            })
+        }
+        if (OverlayHudService.isCrosshairActive.value) {
+            context.startService(Intent(context, OverlayHudService::class.java).apply {
+                action = OverlayHudService.ACTION_TOGGLE_CROSSHAIR
+            })
+        }
+    }
+
+'''
+helperAnchor = "    private suspend fun onForegroundChanged(pkg: String) {"
+if helperAnchor in vm and "private fun isForegroundWhitelistedGame()" not in vm:
+    vm = vm.replace(helperAnchor, helper + helperAnchor, 1)
+
+vm = vm.replace(
+    "                endGameSession(previousGamePackage)",
+    "                stopGameOnlyTools()\n                endGameSession(previousGamePackage)"
+)
+
+oldTap = '''    fun startAutoTap(config: AutoTapService.Config) {
+        when {'''
+newTap = '''    fun startAutoTap(config: AutoTapService.Config) {
+        if (!isForegroundWhitelistedGame()) {
+            emitMessage("自动点击只允许在当前前台白名单游戏中启动；普通应用和视频播放器不会启用。")
+            return
+        }
+        when {'''
+if oldTap in vm:
+    vm = vm.replace(oldTap, newTap, 1)
+elif "自动点击只允许在当前前台白名单游戏中启动" not in vm:
+    raise SystemExit("Auto Tap insertion point missing")
+
+vm = vm.replace(
+    "    fun toggleHudOverlay() {\n        if (!Settings.canDrawOverlays(context)) {",
+    '''    fun toggleHudOverlay() {
+        if (!OverlayHudService.isHudRunning.value && !isForegroundWhitelistedGame()) {
+            emitMessage("实时性能悬浮窗只允许在当前前台白名单游戏中启动。")
+            return
+        }
+        if (!Settings.canDrawOverlays(context)) {''',
+    1
+)
+vm = vm.replace(
+    "    fun toggleCrosshair() {\n        if (!Settings.canDrawOverlays(context)) {",
+    '''    fun toggleCrosshair() {
+        if (!OverlayHudService.isCrosshairActive.value && !isForegroundWhitelistedGame()) {
+            emitMessage("游戏准星只允许在当前前台白名单游戏中显示。")
+            return
+        }
+        if (!Settings.canDrawOverlays(context)) {''',
+    1
+)
+
 vm_path.write_text(vm,encoding="utf-8")
 
 # PerformanceEngine: global-performance setters fail closed; restore paths remain callable.
@@ -230,6 +312,44 @@ if cached_limit in s and "不再修改全局后台进程上限" not in s:
                 "已启用游戏隔离保护：不再修改全局后台进程上限。"
             ))
         }''',1)
+
+
+# Utility commands that could change global power state or other apps are restore/read-only only.
+s = s.replace(
+    'suspend fun turnOffBatterySaver(): Result<Unit> = putSetting("global", "low_power", "0")',
+    '''suspend fun turnOffBatterySaver(): Result<Unit> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：检测工具不会更改系统级省电模式。"
+        ))'''
+)
+
+storageStart = "    suspend fun runStorageMaintenance(): Result<String> = runAll("
+storageEnd = "    // ------------------------------------------------------------------------------------------\n    // Per-app tuning"
+if storageStart in s:
+    s = replace_region(
+        s,
+        storageStart,
+        storageEnd,
+        '''    suspend fun runStorageMaintenance(): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不触发全系统存储维护或其他应用的后台代码优化。"
+        ))
+
+''',
+        "disable global storage maintenance"
+    )
+elif "不触发全系统存储维护" not in s:
+    raise SystemExit("Storage maintenance method anchor missing")
+
+# Global display-composition and UI settings are restore-only.
+blurSig = "    suspend fun setWindowBlurDisabled(enable: Boolean): Result<String> {"
+if blurSig in s and "不再修改全局窗口合成设置" not in s:
+    s = s.replace(blurSig, blurSig + '''
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再修改全局窗口合成设置。"
+            ))
+        }''', 1)
 
 core.write_text(s,encoding="utf-8")
 
