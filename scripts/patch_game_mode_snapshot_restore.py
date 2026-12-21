@@ -10,7 +10,7 @@ s=engine.read_text(encoding="utf-8")
 
 start=s.index("    /** Set Android OS Game Mode")
 end=s.index("    /** Put a non-essential background package", start)
-methods = '''    /**
+methods = r'''    /**
      * Set Android Game Mode for one package. Before the first override, read and save that
      * package's current mode. If the original mode cannot be read, do not risk changing it.
      */
