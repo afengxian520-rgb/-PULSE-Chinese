@@ -135,3 +135,52 @@
 ## 10. 跨对话交接规则
 
 任何新对话接手本项目，先完整读取本文件，再查看仓库最新 commit、工作流结果和未提交改动。不得只根据聊天摘要猜代码状态。新功能完成后先更新本文件的报告和版本记录，确保它始终是唯一的项目总文件。
+
+
+
+## 11. 最新实现审计（2026-12-21）
+
+### 本轮已写入构建流水线的代码改动
+
+- 独立新增“骁龙 7 Gen 3”导航页；原 Boost、Monitor、Tools、Games 等页面保留。
+- 芯片识别以 SM7550 / SM7550-AB 为准，其他芯片不套用该策略。
+- 游戏白名单改为显式加入：新识别游戏默认关闭。
+- 骁龙芯片策略与全局 XZ 一键模式解耦；启用芯片策略不会再调用 `applyXzModeBundle()`。
+- 前台切换时只为白名单包执行对应档案；离开游戏或切换到其他包会结束上一个会话。
+- 游戏模式采用按包名的 Android Game Mode 请求，并根据 Android thermal status 做热状态回退。
+- 原有 `cmd package compile -m speed-profile -f <package>` 应用代码 AOT 编译已整合到芯片页；现在必须先加入白名单，编译动作不会自动把游戏加入白名单。
+- 游戏会话不再自动触发全局勿扰、强制横屏、保持唤醒或清理其他后台进程；这些旧自动化入口仍保留为独立功能，不从单游戏优化链路自动调用。
+- Stability Guard 在游戏会话期间不再为了低 RAM 自动结束其他应用进程；也不会在游戏会话期间改写全局刷新率。
+- 不添加未经验证的 CPU/GPU 频率写入，不关闭或绕过固件温控，不重新启用全局 Vulkan / SurfaceFlinger。
+
+### 性能收益边界
+
+- Android Game Mode 与按包 AOT 编译是实际存在的包级能力。AOT 可能改善该游戏的代码启动/运行时编译开销，但不保证提高 GPU 瓶颈场景的平均 FPS。
+- 游戏帧率、帧时间、1% Low、Jank 和温度只展示系统实际能读取的数据；不可读时显示不可用。
+- 系统 OEM 对 Game Mode、thermal status、频率 telemetry 的支持存在差异；命令被接受也不等同于硬件实测性能提高。
+- 若将来要增加更深的 CPU/GPU 调度能力，必须先验证目标手机的 OEM 接口、权限范围、原值快照和恢复逻辑，并确保接口确实按目标游戏包生效。不得猜测节点或写入频率。
+
+### 本轮提交与构建状态
+
+- 核心页面补丁：`scripts/patch_snapdragon_page.py`（由分段 Base64 payload 加载，避免传输截断）。
+- 会话隔离补丁：`scripts/patch_game_session_isolation.py`。
+- AOT 白名单补丁：`scripts/patch_snapdragon_compile_button.py`。
+- 构建工作流已串接以上补丁。
+- 最新代码工作流提交：`ae1c6bdd0efa0a67fc2a0adea393d3dbd93f1a24`。
+- 最新 GitHub Actions run：`50771306449`；截至本记录，补丁应用步骤全通过，单元测试与 assembleDebug 正在运行。
+- 更早的尝试 run 因主补丁 Base64 传输截断而失败，已由分段 payload 修复；那些失败运行不是最终版本。
+- 本地对干净源码副本执行三个补丁后，白名单默认关闭、芯片页不触发全局 XZ、游戏自动化不清理其他 App 等源码断言通过。
+- APK 构建状态仍须以最新 Actions run 最终结论为准；尚无本轮设备实测数据。
+
+### 本轮功能报告
+
+- 功能名：骁龙 7 Gen 3 专属性能中心 + 白名单游戏隔离。
+- 修改范围：芯片检测展示、Dashboard 导航、MainViewModel 游戏生命周期、热状态策略、ART AOT 入口、会话自动化调用路径、测试和 CI 补丁脚本。
+- 原有核心算法：保留 PerformanceEngine 安全执行/快照/恢复，ChipsetProfileDetector，TelemetryHub / FrameParsers，原游戏库、游戏模式、编译、HUD、工具和全局 XZ 功能。
+- 新增算法：基于 Android thermal status 的游戏 Game Mode 策略；帧时间/1% Low/Jank 评估提示。
+- 白名单：新游戏默认关闭；只有明确加入名单的包才进入自动游戏档案。
+- 全局设置：芯片专属路径不修改全局图形 renderer、SurfaceFlinger、刷新率或 CPU/GPU 锁频。
+- 单元测试/构建：当前 CI 正在运行，最终结果待确认。
+- 设备实测：待在目标手机、目标游戏、相同画质和场景下采样验证。
+- 已知限制：Android API 与 OEM 能力不同；无权控制的 CPU/GPU 节点不会假装可调。
+- 回滚：通过 GitHub commit 回退相应 patch 脚本和 workflow 变更；恢复前须检查当前 main 分支，不得直接覆盖后来提交。
