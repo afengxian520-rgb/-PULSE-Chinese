@@ -1,0 +1,157 @@
+package com.hyperboost.engine.ui
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Memory
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Speed
+import androidx.compose.material.icons.filled.Thermostat
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.hyperboost.engine.core.Snapdragon7Gen3Policy
+import com.hyperboost.engine.ui.theme.DarkBackground
+import com.hyperboost.engine.ui.theme.NeonCyan
+import com.hyperboost.engine.ui.theme.NeonGreen
+import com.hyperboost.engine.ui.theme.TextMuted
+import com.hyperboost.engine.ui.theme.TextPrimary
+import com.hyperboost.engine.ui.theme.TextSecondary
+
+@Composable
+fun Snapdragon7Gen3PerformancePage(
+    chipsetName: String,
+    isSupported: Boolean,
+    isProfileActive: Boolean,
+    isBusy: Boolean,
+    telemetry: MainViewModel.TelemetryState,
+    games: List<MainViewModel.GameProfile>,
+    onToggleProfile: () -> Unit,
+    onToggleWhitelist: (MainViewModel.GameProfile) -> Unit,
+    onSetPerformanceMode: (MainViewModel.GameProfile) -> Unit
+) {
+    val assessment = Snapdragon7Gen3Policy.assess(
+        thermalStatus = telemetry.thermalStatus,
+        fps = telemetry.fps,
+        frametimeMs = telemetry.frametimeMs,
+        onePercentLowFps = telemetry.onePercentLowFps,
+        jankPercentage = telemetry.jankPercentage
+    )
+    val whitelisted = games.count { it.isOptimized }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
+            shape = RoundedCornerShape(22.dp)
+        ) {
+            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Default.Memory, contentDescription = null, tint = NeonCyan)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("骁龙 7 Gen 3 专属性能中心", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text(if (isSupported) "$chipsetName · SM7550 系列识别成功" else "当前设备：$chipsetName · 未匹配 SM7550", color = TextMuted, fontSize = 11.sp)
+                    }
+                }
+                Text(
+                    "芯片识别通过后，策略只对你手动加入白名单的游戏生效。CPU/GPU 频率仍由 Android 与厂商调度器管理，不写入未经验证的频率节点。",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Button(
+                    onClick = onToggleProfile,
+                    enabled = isSupported && !isBusy,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (isProfileActive) NeonGreen else NeonCyan, contentColor = DarkBackground),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (isProfileActive) "关闭芯片智能策略" else "启用芯片智能策略", fontWeight = FontWeight.Bold)
+                }
+                Text("已加入白名单：$whitelisted 款游戏", color = NeonGreen, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("芯片规格基准（官方平台规格）", color = TextPrimary, fontWeight = FontWeight.Bold)
+                Text("CPU：1×Prime 最高 2.63 GHz · 3×性能核最高 2.4 GHz · 4×能效核最高 1.8 GHz", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("GPU：Qualcomm Adreno · Vulkan 1.3 / OpenCL 2.0 FP · 实际频率由设备固件动态调度", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("注意：这里展示的是平台规格上限，不代表实时频率，也不会强制锁定最高频率。", color = TextMuted, fontSize = 11.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Default.Thermostat, contentDescription = null, tint = NeonCyan)
+                    Spacer(Modifier.width(8.dp))
+                    Text("智能温控与持续性能", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+                Text(assessment.thermalTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(assessment.thermalAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("推荐的本游戏 Game Mode：${assessment.recommendedGameMode}", color = NeonGreen, fontSize = 12.sp)
+                Text("设备 CPU 温度：${telemetry.cpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  GPU 温度：${telemetry.gpuTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}  ·  电池：${telemetry.batteryTempCelsius?.let { "%.1f°C".format(it) } ?: "不可读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("固件热保护始终保留；本页面不关闭温控、不伪造温度，也不对 CPU/GPU 强制超频。", color = TextMuted, fontSize = 11.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Default.Speed, contentDescription = null, tint = NeonCyan)
+                    Spacer(Modifier.width(8.dp))
+                    Text("实时性能观测", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+                Text("FPS：${telemetry.fps?.let { "%.1f".format(it) } ?: "--"}  ·  帧时间：${telemetry.frametimeMs?.let { "%.2f ms".format(it) } ?: "--"}", color = TextPrimary)
+                Text("1% Low：${telemetry.onePercentLowFps?.let { "%.1f".format(it) } ?: "--"}  ·  Jank：${telemetry.jankPercentage?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("CPU 频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(assessment.frameAdvice, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("数据来源：${telemetry.frameSource} · 当前采样目标：${telemetry.measuredPackage ?: "未识别"}", color = TextMuted, fontSize = 10.sp)
+            }
+        }
+
+        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    androidx.compose.material3.Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan)
+                    Spacer(Modifier.width(8.dp))
+                    Text("游戏白名单", color = TextPrimary, fontWeight = FontWeight.Bold)
+                }
+                Text("只有开关打开的游戏才会触发该芯片档案。新发现的游戏默认关闭，不会自动优化其他应用。", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                games.take(16).forEach { game ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                        Column(Modifier.weight(1f)) {
+                            Text(game.appName, color = TextPrimary, fontWeight = FontWeight.Medium)
+                            Text(game.packageName, color = TextMuted, fontSize = 10.sp)
+                        }
+                        Switch(checked = game.isOptimized, onCheckedChange = { onToggleWhitelist(game) })
+                    }
+                    if (game.isOptimized) {
+                        OutlinedButton(onClick = { onSetPerformanceMode(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
+                            Text("为 ${game.appName} 设为性能模式")
+                        }
+                    }
+                }
+                if (games.isEmpty()) Text("尚未识别到可启动的游戏。", color = TextMuted, style = MaterialTheme.typography.bodySmall)
+                Text("其他普通应用、视频播放器和桌面应用不在此白名单内。", color = TextMuted, fontSize = 11.sp)
+            }
+        }
+    }
+}

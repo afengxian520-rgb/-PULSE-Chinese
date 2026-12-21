@@ -7,6 +7,7 @@ import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.os.BatteryManager
+import android.os.PowerManager
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -115,6 +116,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val powerDrainMw: Int? = null,
         val isCharging: Boolean = false,
         val batteryPercent: Int = -1,
+        val thermalStatus: Int? = null,
         val displayResolution: String = "Detecting...",
         val refreshRateHz: Int = 60
     )
@@ -251,6 +253,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Package whose profile is currently applied (so a profile is applied once per session, not per event). */
     private var activeProfilePackage: String? = null
     private var profileLockedRefresh = false
+    private var lastSnapdragonThermalModePackage: String? = null
+    private var lastSnapdragonThermalMode: String? = null
 
     private val knownGamePrefixes = listOf(
         "com.tencent.ig", "com.pubg", "com.activision.callofduty", "com.garena.game", "com.miHoYo",
@@ -404,6 +408,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun observeTelemetry() {
         viewModelScope.launch {
             telemetryHub.telemetry.collect { t ->
+                val thermalStatus = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    (context.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.currentThermalStatus
+                } else null
                 _telemetryState.update { current ->
                     current.copy(
                         fps = t.fps,
@@ -424,10 +431,25 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         powerDrainMw = t.powerMw,
                         isCharging = t.isCharging,
                         batteryPercent = t.batteryPercent,
+                        thermalStatus = thermalStatus,
                         refreshRateHz = t.refreshRateHz
                     )
                 }
+                updateSnapdragonThermalGameMode(thermalStatus)
             }
+        }
+    }
+
+    private fun updateSnapdragonThermalGameMode(thermalStatus: Int?) {
+        val packageName = activeProfilePackage ?: return
+        if (!isSnapdragon7Gen3 || !_isSnapdragonProfileActive.value) return
+        val targetMode = Snapdragon7Gen3Policy.recommendedGameMode(thermalStatus)
+        if (lastSnapdragonThermalModePackage == packageName && lastSnapdragonThermalMode == targetMode) return
+        lastSnapdragonThermalModePackage = packageName
+        lastSnapdragonThermalMode = targetMode
+        viewModelScope.launch(Dispatchers.IO) {
+            performanceEngine.setAndroidGameMode(packageName, targetMode)
+                .onFailure { Log.w(TAG, "Thermal-aware game mode update failed for $packageName: ${it.message}") }
         }
     }
 
@@ -443,18 +465,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun onForegroundChanged(pkg: String) {
-        if (pkg == context.packageName) return
+        // Returning to XZ itself is also a game-session exit and must clean up the session.
+        if (pkg == context.packageName) {
+            if (activeProfilePackage != null) {
+                activeProfilePackage = null
+                lastSnapdragonThermalModePackage = null
+                lastSnapdragonThermalMode = null
+                endGameSession()
+            }
+            return
+        }
         val game = _installedGames.value.find { it.packageName == pkg }
-        if (game != null && (game.isOptimized || _isSnapdragonProfileActive.value)) {
+        // A game is eligible only when the user explicitly placed it on the whitelist.
+        if (game != null && game.isOptimized) {
             if (activeProfilePackage == pkg) return
+            // Switching straight between games must close the previous package session first.
+            if (activeProfilePackage != null) {
+                activeProfilePackage = null
+                lastSnapdragonThermalModePackage = null
+                lastSnapdragonThermalMode = null
+                endGameSession()
+            }
             activeProfilePackage = pkg
-            _userFeedbackMessage.emit("Game detected: ${game.appName} — applying its profile")
+            _userFeedbackMessage.emit("白名单游戏已识别：${game.appName}，正在应用该游戏的独立档案。")
             applyGameProfile(game)
             startGameSession()
         } else if (activeProfilePackage != null) {
-            // Left the game: give the refresh rate back to the user's own setting (unless XZ mode owns it).
             val left = activeProfilePackage
             activeProfilePackage = null
+            lastSnapdragonThermalModePackage = null
+            lastSnapdragonThermalMode = null
             if (profileLockedRefresh) {
                 profileLockedRefresh = false
                 if (!_isMasterTurboActive.value && !_isGlobalHighRefreshActive.value) {
@@ -485,49 +525,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (_isMasterTurboActive.value) restoreEverything() else applyXzModeBundle()
     }
 
-    /** Dedicated one-tap action: apply XZ and request Android Game Mode Performance for a detected game. */
+    /** One-tap game boost is strictly package-scoped; the separate XZ master switch remains system-wide. */
     fun activateOneTapBoost() = launchBoostTask {
-        applyXzModeBundle()
         val foreground = telemetryHub.foregroundPackage.value
-        val game = _installedGames.value.firstOrNull { it.packageName == foreground }
-        if (game != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            performanceEngine.setAndroidGameMode(game.packageName, "performance")
-                .onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求 Android Performance 游戏模式。") }
-                .onFailure { _userFeedbackMessage.emit("${game.appName}：系统不支持 Performance 游戏模式（${it.message}）。") }
+        val game = _installedGames.value.firstOrNull {
+            it.packageName == foreground && it.isOptimized
         }
+        if (game == null) {
+            _userFeedbackMessage.emit("当前前台应用不在游戏白名单中；没有应用任何性能设置。")
+            return@launchBoostTask
+        }
+        val mode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+            Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+        } else game.gameMode
+        performanceEngine.setAndroidGameMode(game.packageName, mode)
+            .onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求该游戏专属 $mode 模式，未修改其他应用或全局图形设置。") }
+            .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受该游戏模式请求（${it.message}）。") }
     }
 
-    /**
-     * Snapdragon 7 Gen 3 preset. Uses only Android/OEM-supported controls already present in XZ,
-     * then requests Android's per-game Performance mode for the currently foreground game.
-     * It does not write CPU/GPU clocks or alter thermal policy.
-     */
+    /** Enables the Snapdragon 7 Gen 3 policy for explicitly whitelisted games only. */
     fun applySnapdragon7Gen3Profile() {
         if (!isSnapdragon7Gen3) {
-            emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$chipsetName），专属配置未应用。")
+            emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$chipsetName），未应用芯片专属策略。")
             return
         }
         launchBoostTask {
-            // Prefer the panel's highest reported refresh rate for the dedicated gaming preset.
-            _selectedRefreshRate.value = globalHighRefreshTargetHz()
-            applyXzModeBundle()
             _isSnapdragonProfileActive.value = true
             modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", true).apply()
             val foregroundPackage = telemetryHub.foregroundPackage.value
-            val gamePackage = activeProfilePackage
-                ?: _installedGames.value.firstOrNull { it.packageName == foregroundPackage }?.packageName
-            if (gamePackage != null) {
-                performanceEngine.setAndroidGameMode(gamePackage, "performance")
-                    .onSuccess {
-                        _userFeedbackMessage.emit("骁龙 7 Gen 3 专属优化已启用：XZ 模块已应用，当前游戏已请求 Android Performance 模式。")
-                    }
-                    .onFailure {
-                        _userFeedbackMessage.emit("骁龙 7 Gen 3 配置已启用；当前游戏的 Android Performance 模式不可用：${it.message}")
-                    }
+            val game = _installedGames.value.firstOrNull {
+                it.packageName == foregroundPackage && it.isOptimized
+            }
+            if (game != null) {
+                val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+                performanceEngine.setAndroidGameMode(game.packageName, mode)
+                    .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }
+                    .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受游戏模式请求：${it.message}") }
             } else {
-                _userFeedbackMessage.emit("骁龙 7 Gen 3 专属优化已启用。检测到支持的游戏进入前台时，将自动请求 Android Performance 模式。")
+                _userFeedbackMessage.emit("骁龙 7 Gen 3 芯片策略已开启；只有游戏白名单中的游戏会应用专属配置。没有启用任何全局图形、刷新率或温控覆写。")
             }
         }
+    }
+
+    /** Turns the chip policy off and returns the active whitelisted game to its saved mode. */
+    fun disableSnapdragon7Gen3Profile() = launchBoostTask {
+        _isSnapdragonProfileActive.value = false
+        modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
+        lastSnapdragonThermalMode = null
+        val active = _installedGames.value.firstOrNull { it.packageName == activeProfilePackage }
+        if (active != null) {
+            performanceEngine.setAndroidGameMode(active.packageName, active.gameMode)
+                .onFailure { _userFeedbackMessage.emit("${active.appName}：恢复已保存游戏模式失败：${it.message}") }
+        }
+        _userFeedbackMessage.emit("骁龙 7 Gen 3 芯片策略已关闭；其他 XZ 功能保持原状。")
     }
 
     private fun launchBoostTask(block: suspend () -> Unit) {
@@ -1104,8 +1154,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             else it
         }
         _installedGames.value = updatedList
-        updatedList.find { it.packageName == game.packageName }?.let {
-            gamePrefs.edit().putBoolean("opt/${it.packageName}", it.isOptimized).apply()
+        updatedList.find { it.packageName == game.packageName }?.let { updated ->
+            gamePrefs.edit().putBoolean("opt/${updated.packageName}", updated.isOptimized).apply()
+            if (!updated.isOptimized && activeProfilePackage == updated.packageName) {
+                activeProfilePackage = null
+                lastSnapdragonThermalModePackage = null
+                lastSnapdragonThermalMode = null
+                viewModelScope.launch(Dispatchers.IO) {
+                    performanceEngine.setAndroidGameMode(updated.packageName, "standard")
+                    endGameSession()
+                }
+                emitMessage("${updated.appName} 已从白名单移除；本次游戏会话已结束。")
+            }
         }
     }
 
@@ -1114,7 +1174,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val results = mutableListOf<String>()
             // Android Game Mode and the doze allowlist below are scoped to this game package.
             // No global renderer or display refresh setting is changed for a game session.
-            val requestedGameMode = if (_isSnapdragonProfileActive.value) "performance" else game.gameMode
+            if (!game.isOptimized) return@launch
+            val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+                Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus)
+            } else game.gameMode
+            if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+                lastSnapdragonThermalModePackage = game.packageName
+                lastSnapdragonThermalMode = requestedGameMode
+            }
             performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
                 .onFailure { results += "game mode: ${it.message}" }
             performanceEngine.whitelistAppFromDoze(game.packageName)
@@ -1163,7 +1230,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         targetRefreshRate = target,
                         forceVulkan = false,
                         // Remembered per game; new games default to auto-boost on.
-                        isOptimized = gamePrefs.getBoolean("opt/${app.packageName}", true),
+                        // Strict opt-in whitelist: newly discovered games are OFF by default.
+                        isOptimized = gamePrefs.getBoolean("opt/${app.packageName}", false),
                         isCompiled = gamePrefs.getBoolean("compiled/${app.packageName}", false),
                         gameMode = gamePrefs.getString("mode/${app.packageName}", "performance")
                             ?.takeIf { it in setOf("performance", "standard", "battery") }
@@ -1298,7 +1366,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             (gpu == null || gpu <= GUARD_GPU_COOL_C) &&
             (bat == null || bat <= GUARD_BATTERY_COOL_C)
 
-        if (!_isGlobalHighRefreshActive.value && (hot || lowBattery) && guardRestoreHz == null && t.refreshRateHz > 60) {
+        if (activeProfilePackage == null && !_isGlobalHighRefreshActive.value && (hot || lowBattery) && guardRestoreHz == null && t.refreshRateHz > 60) {
             val previous = performanceEngine.readRefreshLock() ?: 0
             performanceEngine.lockRefreshRate(60f).onSuccess {
                 guardRestoreHz = previous
