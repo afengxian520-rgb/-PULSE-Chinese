@@ -26,6 +26,8 @@ on:
       - 'scripts/patch_game_mode_callsite_normalize.py'
       - 'scripts/patch_game_mode_engine_verified.py'
       - 'scripts/patch_game_only_xz_ui.py'
+      - 'scripts/patch_version_7_3.py'
+      - 'scripts/patch_game_scope_hardening_v2.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -262,6 +264,22 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_game_only_xz_ui.py "$PROJECT_DIR"
 
+      - name: Set major app version to 7.3
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_version_7_3.py "$PROJECT_DIR"
+
+      - name: Enforce final game-scope safety and UI lockout
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_scope_hardening_v2.py "$PROJECT_DIR"
+
       - name: Package patched source archive
         shell: bash
         env:
@@ -270,7 +288,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cd "$PROJECT_DIR"
-          zip -q -r "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-patched-source.zip" .
+          zip -q -r "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-patched-source.zip" .
 
       - name: Export source files for repair review
         shell: bash
@@ -333,19 +351,19 @@ jobs:
           apk="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n1)"
           test -n "$apk"
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
-          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-debug.apk"
+          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
-          sha256sum XZ-Mode-debug.apk > SHA256SUMS.txt
+          sha256sum XZ-Mode-7.3-debug.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
       - name: Upload installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: XZ-Mode-debug-APK
+          name: XZ-Mode-7.3-debug-APK
           path: |
-            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-debug.apk
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-debug.apk
             ${{ runner.temp }}/hyperboost-dist/SHA256SUMS.txt
-            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-patched-source.zip
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-patched-source.zip
           if-no-files-found: error
           retention-days: 14
 
@@ -353,7 +371,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: HyperBoost-XZ-Mode-test-reports
+          name: XZ-Mode-7.3-test-reports
           path: |
             ${{ runner.temp }}/hyperboost-source/**/build/reports/tests
             ${{ runner.temp }}/hyperboost-source/**/build/test-results
