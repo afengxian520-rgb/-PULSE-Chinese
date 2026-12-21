@@ -351,6 +351,32 @@ if blurSig in s and "不再修改全局窗口合成设置" not in s:
             ))
         }''', 1)
 
+
+# Recheck the foreground/whitelist predicate immediately before each shell write,
+# because foreground state can change while game-mode capability information is read.
+before_mode_command = '''        val command = shell.execute("cmd game mode $mode $packageName")'''
+guarded_mode_command = '''        if (!shouldApply()) {
+            if (!alreadyTracked) prefs.edit().remove(originalKey).apply()
+            return@withLock Result.failure(IllegalStateException(
+                "游戏前台或白名单状态已变化；已在写入前取消过期请求。"
+            ))
+        }
+        val command = shell.execute("cmd game mode $mode $packageName")'''
+if before_mode_command in s:
+    s = s.replace(before_mode_command, guarded_mode_command, 1)
+elif "已在写入前取消过期请求" not in s:
+    raise SystemExit("Game Mode pre-write guard insertion point missing")
+
+before_restore_command = '''        val command = shell.execute("cmd game mode $originalMode $packageName")'''
+guarded_restore_command = '''        if (!shouldReset()) {
+            return@withLock Result.success("游戏会话已变化；已在恢复写入前取消过期请求。")
+        }
+        val command = shell.execute("cmd game mode $originalMode $packageName")'''
+if before_restore_command in s:
+    s = s.replace(before_restore_command, guarded_restore_command, 1)
+elif "已在恢复写入前取消过期请求" not in s:
+    raise SystemExit("Game Mode restore pre-write guard insertion point missing")
+
 core.write_text(s,encoding="utf-8")
 
 # Replace the whole quick-performance section with a game-only information panel.
