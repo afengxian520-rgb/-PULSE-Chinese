@@ -144,6 +144,14 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_chinese_interface.py "$PROJECT_DIR"
 
+      - name: Complete remaining Simplified Chinese resources and feedback
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_chinese_interface_complete.py "$PROJECT_DIR"
+
       - name: Verify thermal Game Mode requests and retry safely
         shell: bash
         env:
@@ -191,6 +199,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_game_mode_snapshot_restore.py "$PROJECT_DIR"
+
+      - name: Serialize package Game Mode changes and restores
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_mode_mutex.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
