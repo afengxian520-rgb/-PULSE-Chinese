@@ -204,8 +204,8 @@ vm = replace_region(
 )
 
 # Disabling the chip strategy also invalidates pending thermal-mode writes.
-needle_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\\n        _isSnapdragonProfileActive.value = false"
-replacement_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\\n        gameModeRequestEpoch += 1L\\n        _isSnapdragonProfileActive.value = false"
+needle_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\n        _isSnapdragonProfileActive.value = false"
+replacement_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\n        gameModeRequestEpoch += 1L\n        _isSnapdragonProfileActive.value = false"
 if needle_disable not in vm:
     raise SystemExit("Snapdragon disable function anchor missing")
 vm = vm.replace(needle_disable, replacement_disable, 1)
