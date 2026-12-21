@@ -842,3 +842,1062 @@ fun EasyEnableOptimizationSection(
         }
     }
 }
+@Composable
+fun GamingTuningSection(
+    isCachedFreezerActive: Boolean,
+    onToggleFreezer: () -> Unit,
+    isAdaptiveBrightnessOff: Boolean,
+    onToggleAdaptiveBrightness: () -> Unit,
+    isShowRefreshRateActive: Boolean,
+    onToggleShowRefreshRate: () -> Unit
+) {
+    val activeCount = listOf(
+        isCachedFreezerActive,
+        isAdaptiveBrightnessOff,
+        isShowRefreshRateActive
+    ).count { it }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionHeader(
+            title = "更多游戏相关设置",
+            trailing = "已启用 $activeCount/3 项"
+        )
+
+        EasyToggleCard(
+            title = "缓存应用冻结",
+            description = "更积极地冻结缓存应用（需要安卓 11 或更高版本）。",
+            icon = Icons.Default.AcUnit,
+            isActive = isCachedFreezerActive,
+            onToggle = onToggleFreezer,
+            tag = "toggle_cached_freezer",
+            status = if (isCachedFreezerActive) "此设备已验证" else null
+        )
+
+        EasyToggleCard(
+            title = "关闭自动亮度",
+            description = "在使用期间保持屏幕亮度固定。",
+            icon = Icons.Default.WbSunny,
+            isActive = isAdaptiveBrightnessOff,
+            onToggle = onToggleAdaptiveBrightness,
+            tag = "toggle_adaptive_brightness",
+            status = if (isAdaptiveBrightnessOff) "此设备已验证" else null
+        )
+
+        EasyToggleCard(
+            title = "显示屏幕刷新率",
+            description = "显示安卓系统提供的屏幕刷新率信息。",
+            icon = Icons.Default.Speed,
+            isActive = isShowRefreshRateActive,
+            onToggle = onToggleShowRefreshRate,
+            tag = "toggle_show_refresh_rate",
+            status = if (isShowRefreshRateActive) "此设备已验证" else null
+        )
+    }
+}
+
+/**
+ * Advanced rootless tuning: power / thermal / background-process / storage tweaks plus a
+ * one-tap "restore my original settings" panic button.
+ */
+@Composable
+fun AdvancedTuningSection(
+    isSustainedPerfActive: Boolean,
+    onToggleSustainedPerf: () -> Unit,
+    isGameDndActive: Boolean,
+    onToggleGameDnd: () -> Unit,
+    isPhantomProtectionActive: Boolean,
+    onTogglePhantom: () -> Unit,
+    isBatteryThrottleOff: Boolean,
+    onToggleBattery: () -> Unit,
+    onKillBackground: () -> Unit,
+    onStorageMaintenance: () -> Unit,
+    onRestoreDefaults: () -> Unit
+) {
+    val activeCount = listOf(
+        isSustainedPerfActive,
+        isGameDndActive,
+        isPhantomProtectionActive,
+        isBatteryThrottleOff
+    ).count { it }
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionHeader(
+            title = "高级系统调节",
+            trailing = "$activeCount/4 active"
+        )
+
+        EasyToggleCard(
+            title = "设备全局固定性能模式",
+            description = "请求设备选择固定的 CPU/GPU 工作档位。这不是最高频率锁定，设备仍可能升温；固件温控保护始终保持启用（需要安卓 11 或更高版本）。",
+            icon = Icons.Default.Bolt,
+            isActive = isSustainedPerfActive,
+            onToggle = onToggleSustainedPerf,
+            tag = "toggle_sustained_perf"
+        )
+
+        EasyToggleCard(
+            title = "后台进程策略（实验性）",
+            description = "仅供高级用户使用；可能允许更多后台进程并增加内存压力，不包含在 XZ 一键模式中。",
+            icon = Icons.Default.Shield,
+            isActive = isPhantomProtectionActive,
+            onToggle = onTogglePhantom,
+            tag = "toggle_phantom_shield"
+        )
+
+        EasyToggleCard(
+            title = "关闭省电模式限制（系统级）",
+            description = "只调整省电模式和自适应电池策略，不设置 CPU 频率，也不修改温控上限。",
+            icon = Icons.Default.BatteryChargingFull,
+            isActive = isBatteryThrottleOff,
+            onToggle = onToggleBattery,
+            tag = "toggle_battery_throttle"
+        )
+
+        EasyToggleCard(
+            title = "游戏勿扰模式",
+            description = "仅启用优先级勿扰，游戏期间减少通知弹窗和横幅打扰。",
+            icon = Icons.Default.NotificationsOff,
+            isActive = isGameDndActive,
+            onToggle = onToggleGameDnd,
+            tag = "toggle_game_dnd"
+        )
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            ActionTile(
+                modifier = Modifier.weight(1f),
+                title = "清理后台应用",
+                subtitle = "清理缓存后台应用",
+                icon = Icons.Default.Memory,
+                tint = NeonCyan,
+                onClick = onKillBackground,
+                compact = true
+            )
+            ActionTile(
+                modifier = Modifier.weight(1f),
+                title = "存储维护",
+                subtitle = "存储整理与应用代码优化",
+                icon = Icons.Default.Storage,
+                tint = ElectricOrange,
+                onClick = onStorageMaintenance,
+                compact = true
+            )
+        }
+
+        ActionTile(
+            modifier = Modifier.fillMaxWidth(),
+            title = "恢复原始设置",
+            subtitle = "将所有已修改设置恢复到操作前保存的原始值。",
+            icon = Icons.Default.RestartAlt,
+            tint = DangerRed,
+            onClick = onRestoreDefaults
+        )
+    }
+}
+
+@Composable
+fun ActionTile(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
+    tint: Color,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    Card(
+        modifier = modifier
+            .then(if (compact) Modifier.heightIn(min = 88.dp) else Modifier)
+            .clip(RoundedCornerShape(18.dp))
+            .clickable { onClick() },
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0x12FFFFFF))
+    ) {
+        if (compact) {
+            Column(
+                modifier = Modifier.padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(24.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(tint.copy(alpha = 0.13f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                    }
+                    Text(
+                        title,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                }
+                Text(
+                    subtitle,
+                    fontSize = 10.5.sp,
+                    color = TextMuted,
+                    maxLines = 2
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(11.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(34.dp)
+                        .clip(RoundedCornerShape(11.dp))
+                        .background(tint.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                        color = TextPrimary,
+                        maxLines = 1
+                    )
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = TextMuted,
+                        fontSize = 11.sp,
+                        maxLines = 2
+                    )
+                }
+                Icon(
+                    Icons.Default.ChevronRight,
+                    contentDescription = null,
+                    tint = TextMuted,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Reusable Easy-Toggle Card with description, icon, and switch.
+ */
+@Composable
+fun EasyToggleCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    isActive: Boolean,
+    onToggle: () -> Unit,
+    tag: String,
+    status: String? = null
+) {
+    HbCard(
+        accent = if (isActive) NeonCyan else null,
+        onClick = onToggle,
+        contentPadding = PaddingValues(16.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HbIconBadge(
+                icon = icon,
+                active = isActive,
+                tint = NeonCyan,
+                size = 42.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = TextPrimary
+                )
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted,
+                    fontSize = 11.sp
+                )
+                if (status != null) {
+                    Text(
+                        text = status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = if (isActive) NeonGreen else TextMuted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+            HbSwitch(
+                checked = isActive,
+                onCheckedChange = { onToggle() },
+                modifier = Modifier.testTag(tag)
+            )
+        }
+    }
+}
+
+@Composable
+fun ShizukuStatusBanner(
+    status: ShizukuManager.ShizukuStatus,
+    version: Int,
+    onRequestPermission: () -> Unit,
+    onOpenGuide: () -> Unit
+) {
+    val isAuthorized = status == ShizukuManager.ShizukuStatus.AUTHORIZED
+    val isRunning = status != ShizukuManager.ShizukuStatus.NOT_RUNNING
+    val accent = if (isAuthorized) NeonGreen else DangerRed
+    val title = when (status) {
+        ShizukuManager.ShizukuStatus.AUTHORIZED -> "Shizuku 已连接"
+        ShizukuManager.ShizukuStatus.UNAUTHORIZED -> "需要 Shizuku 授权"
+        ShizukuManager.ShizukuStatus.NOT_RUNNING -> "Shizuku 尚未运行"
+    }
+    val subtitle = if (isAuthorized) {
+        "ADB-level privileges active · API v$version"
+    } else {
+        "Start Shizuku and authorize HyperBoost to use system tuning"
+    }
+
+    HbCard(
+        accent = accent,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            HbIconBadge(
+                icon = if (isAuthorized) Icons.Default.CheckCircle else Icons.Default.Warning,
+                active = isAuthorized,
+                tint = accent,
+                size = 42.dp
+            )
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    color = TextPrimary
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextSecondary,
+                    fontSize = 11.sp
+                )
+            }
+            StatChip(
+                label = if (isAuthorized) "已授权" else "需操作",
+                color = accent
+            )
+        }
+
+        if (!isAuthorized) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (isRunning) {
+                    Button(
+                        onClick = onRequestPermission,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("btn_request_shizuku"),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = NeonCyan,
+                            contentColor = DarkBackground
+                        )
+                    ) {
+                        Text("授予权限", fontWeight = FontWeight.Bold)
+                    }
+                }
+                OutlinedButton(
+                    onClick = onOpenGuide,
+                    modifier = Modifier
+                        .weight(1f)
+                        .testTag("btn_shizuku_guide")
+                ) {
+                    Text("设置指南")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionHeader(
+            title = "实时设备性能数据",
+            trailing = telemetry.fps?.let { "${it.toInt()} FPS" } ?: "暂无帧率数据"
+        )
+
+        val fps = telemetry.fps
+        val hz = telemetry.refreshRateHz
+        val fpsColor = when {
+            fps == null -> TextSecondary
+            fps >= hz * 0.9f -> NeonGreen
+            fps >= hz * 0.5f -> Color(0xFFFFD54F)
+            else -> ElectricOrange
+        }
+        val jank = telemetry.jankPercentage
+        val grey = TextSecondary
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TelemetryCard(Modifier.weight(1f), 125.dp, "实时帧率", Icons.Default.Speed, NeonCyan) {
+                Text(
+                    text = fps?.let { "${it.toInt()}" } ?: "--",
+                    style = MaterialTheme.typography.headlineLarge.copy(
+                        fontWeight = FontWeight.Black,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    color = fpsColor
+                )
+                Text(
+                    text = if (fps != null)
+                        "1% 低帧率 ${telemetry.onePercentLowFps?.toInt() ?: "--"} · ${hz}Hz 屏幕"
+                    else telemetry.statusNote ?: "暂无数据",
+                    fontSize = 10.sp,
+                    color = grey,
+                    maxLines = 2
+                )
+            }
+            TelemetryCard(Modifier.weight(1f), 125.dp, "帧时间", Icons.Default.Timeline, NeonCyan) {
+                Text(
+                    text = telemetry.frametimeMs?.let { "$it ms" } ?: "--",
+                    style = MaterialTheme.typography.titleLarge.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    color = TextPrimary
+                )
+                Text(
+                    text = jank?.let { "卡顿率：$it%" } ?: "卡顿率：--",
+                    fontSize = 11.sp,
+                    color = when {
+                        jank == null -> grey
+                        jank < 5f -> NeonGreen
+                        else -> DangerRed
+                    }
+                )
+                Text(
+                    text = if (fps != null) "via ${telemetry.frameSource}" else "暂无采样",
+                    fontSize = 10.sp,
+                    color = grey
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TelemetryCard(Modifier.weight(1f), 120.dp, "CPU / GPU", Icons.Default.Memory, NeonCyan) {
+                Text(
+                    text = telemetry.cpuUsagePct?.let { "${it.toInt()}% load" } ?: "负载 --",
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextPrimary
+                )
+                val cpuT = telemetry.cpuTempCelsius?.let { "${it.toInt()}°" } ?: "--"
+                val gpuT = telemetry.gpuTempCelsius?.let { "${it.toInt()}°" } ?: "--"
+                Text("处理器 $cpuT · 图形处理器 $gpuT", fontSize = 11.sp, color = grey)
+                Text(
+                    text = telemetry.cpuFrequencySummary?.let { "只读频率 $it" } ?: "处理器频率：无法读取",
+                    fontSize = 9.sp,
+                    color = grey,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            TelemetryCard(Modifier.weight(1f), 120.dp, "MEMORY", Icons.Default.Memory, NeonCyan) {
+                Text(
+                    text = "${telemetry.ramUsedMb} / ${telemetry.ramTotalMb} MB",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    fontFamily = FontFamily.Monospace,
+                    color = TextPrimary
+                )
+                val ramFrac = if (telemetry.ramTotalMb > 0)
+                    (telemetry.ramUsedMb.toFloat() / telemetry.ramTotalMb.toFloat()).coerceIn(0f, 1f)
+                else 0f
+                LinearProgressIndicator(
+                    progress = { ramFrac },
+                    modifier = Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)),
+                    color = if (ramFrac < 0.8f) NeonCyan else DangerRed,
+                    trackColor = Color(0x33FFFFFF)
+                )
+            }
+        }
+
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            TelemetryCard(Modifier.weight(1f), 105.dp, "BATTERY / POWER", Icons.Default.DeviceThermostat, ElectricOrange) {
+                val bt = telemetry.batteryTempCelsius
+                Text(
+                    text = bt?.let { "$it°C" } ?: "--",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    color = if (bt == null) grey else if (bt < 40f) NeonGreen else DangerRed
+                )
+                val pw = telemetry.powerDrainMw
+                Text(
+                    text = when {
+                        pw == null -> "功耗不可读取"
+                        telemetry.isCharging -> "充电输入 +$pw mW"
+                        else -> "当前功耗 $pw mW"
+                    },
+                    fontSize = 10.sp,
+                    color = grey
+                )
+            }
+            TelemetryCard(Modifier.weight(1f), 105.dp, "显示", Icons.Default.Speed, NeonCyan) {
+                Text(
+                    text = "${hz}Hz",
+                    style = MaterialTheme.typography.titleMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace
+                    ),
+                    color = TextPrimary
+                )
+                Text(text = telemetry.displayResolution, fontSize = 10.sp, color = grey, maxLines = 1)
+            }
+        }
+    }
+}
+
+@Composable
+private fun TelemetryCard(
+    modifier: Modifier,
+    height: androidx.compose.ui.unit.Dp,
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    tint: Color,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Card(
+        modifier = modifier.height(height),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = BorderStroke(1.dp, Color(0x12FFFFFF))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelSmall.copy(
+                        letterSpacing = 0.7.sp,
+                        fontWeight = FontWeight.Bold
+                    ),
+                    color = TextMuted
+                )
+                Box(
+                    modifier = Modifier
+                        .size(24.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(tint.copy(alpha = 0.13f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+                }
+            }
+            content()
+        }
+    }
+}
+
+@Composable
+fun HudControlsCard(
+    isHudRunning: Boolean,
+    isCrosshairActive: Boolean,
+    isAccessibilityActive: Boolean,
+    onToggleHud: () -> Unit,
+    onToggleCrosshair: () -> Unit,
+    onConfigureCrosshair: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenAccessibilitySettings: () -> Unit
+) {
+    HbCard(contentPadding = PaddingValues(16.dp)) {
+            SectionHeader(title = "悬浮窗与系统服务")
+
+            // Telemetry HUD Toggle Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("实时性能悬浮窗", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("可拖动查看帧率、帧时间曲线和设备温度。", fontSize = 12.sp, color = TextMuted)
+                }
+                HbSwitch(
+                    checked = isHudRunning,
+                    onCheckedChange = { onToggleHud() },
+                    modifier = Modifier.testTag("switch_hud_overlay")
+                )
+            }
+
+            HorizontalDivider(color = Color(0x1FFFFFFF))
+
+            // Crosshair Toggle Row
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("屏幕中心准星", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("为射击类游戏显示屏幕准星悬浮层。", fontSize = 12.sp, color = TextMuted)
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    IconButton(
+                        onClick = onConfigureCrosshair,
+                        modifier = Modifier.testTag("btn_configure_crosshair")
+                    ) {
+                        Icon(Icons.Default.Tune, contentDescription = "准星设置", tint = MaterialTheme.colorScheme.primary)
+                    }
+                    HbSwitch(
+                        checked = isCrosshairActive,
+                        onCheckedChange = { onToggleCrosshair() },
+                        modifier = Modifier.testTag("switch_crosshair")
+                    )
+                }
+            }
+
+            HorizontalDivider(color = Color(0x1FFFFFFF))
+
+            // Permissions helper buttons
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedButton(
+                    onClick = onOpenOverlaySettings,
+                    modifier = Modifier.weight(1f).testTag("btn_overlay_permission")
+                ) {
+                    Text("悬浮窗权限", fontSize = 12.sp)
+                }
+                OutlinedButton(
+                    onClick = onOpenAccessibilitySettings,
+                    modifier = Modifier.weight(1f).testTag("btn_accessibility_service")
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(6.dp)
+                                .clip(CircleShape)
+                                .background(if (isAccessibilityActive) NeonGreen else DangerRed)
+                        )
+                        Text("游戏识别服务", fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+}
+
+@Composable
+fun GameLauncherSection(
+    games: List<MainViewModel.GameProfile>,
+    onLaunchGame: (MainViewModel.GameProfile) -> Unit,
+    onToggleGameOpt: (MainViewModel.GameProfile) -> Unit,
+    onCompileShaders: (MainViewModel.GameProfile) -> Unit,
+    onConfigureGameMode: (MainViewModel.GameProfile) -> Unit
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        SectionHeader(
+            title = "游戏档案",
+            trailing = "${games.size} apps"
+        )
+
+        if (games.isEmpty()) {
+            HbCard(contentPadding = PaddingValues(24.dp)) {
+                Box(
+                    modifier = Modifier.fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("此设备尚未识别到游戏。", color = TextSecondary)
+                }
+            }
+        } else {
+            LazyRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(games) { game ->
+                    GameCard(
+                        game = game,
+                        onLaunch = { onLaunchGame(game) },
+                        onToggleOpt = { onToggleGameOpt(game) },
+                        onCompile = { onCompileShaders(game) },
+                        onConfigureGameMode = { onConfigureGameMode(game) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun GameCard(
+    game: MainViewModel.GameProfile,
+    onLaunch: () -> Unit,
+    onToggleOpt: () -> Unit,
+    onCompile: () -> Unit,
+    onConfigureGameMode: () -> Unit
+) {
+    val modeLabel = when (game.gameMode) {
+        "performance" -> "性能优先"
+        "standard" -> "标准"
+        "battery" -> "省电"
+        else -> "系统默认"
+    }
+    val statusText = when {
+        game.isCompiled -> "应用代码预编译完成"
+        game.isOptimized -> "已加入游戏白名单"
+        else -> "普通配置"
+    }
+    val statusColor = when {
+        game.isCompiled -> NeonGreen
+        game.isOptimized -> NeonCyan
+        else -> TextSecondary
+    }
+    Card(
+        modifier = Modifier
+            .width(176.dp)
+            .height(218.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        border = if (game.isOptimized) {
+            BorderStroke(1.dp, Brush.verticalGradient(listOf(NeonCyan.copy(alpha = 0.75f), NeonGreen.copy(alpha = 0.45f))))
+        } else {
+            BorderStroke(1.dp, Color(0x12FFFFFF))
+        }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(13.dp),
+            verticalArrangement = Arrangement.SpaceBetween
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                if (game.icon != null) {
+                    val bitmap = remember(game.icon) {
+                        game.icon.toBitmap(96, 96).asImageBitmap()
+                    }
+                    Image(
+                        bitmap = bitmap,
+                        contentDescription = game.appName,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                    )
+                } else {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(MaterialTheme.colorScheme.surfaceVariant)
+                            .border(1.dp, Color(0x10FFFFFF), RoundedCornerShape(12.dp)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.SportsEsports, contentDescription = null, tint = TextSecondary)
+                    }
+                }
+
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(
+                        onClick = onConfigureGameMode,
+                        modifier = Modifier.size(28.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Tune,
+                            contentDescription = "游戏性能模式",
+                            tint = TextSecondary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                    HbSwitch(
+                        checked = game.isOptimized,
+                        onCheckedChange = { onToggleOpt() }
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = game.appName,
+                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    color = TextPrimary
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(5.dp)
+                            .clip(CircleShape)
+                            .background(statusColor)
+                    )
+                    Text(
+                        text = "$statusText · $modeLabel",
+                        fontSize = 10.sp,
+                        color = statusColor,
+                        maxLines = 1
+                    )
+                }
+            }
+
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                OutlinedButton(
+                    onClick = onCompile,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(32.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    border = BorderStroke(1.dp, Color(0x1FFFFFFF))
+                ) {
+                    Text("预编译应用代码", fontSize = 10.sp, color = TextSecondary)
+                }
+
+                Button(
+                    onClick = onLaunch,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(36.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    contentPadding = PaddingValues(0.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = NeonCyan,
+                        contentColor = DarkBackground
+                    )
+                ) {
+                    Text("启动游戏", fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GameModeDialog(
+    game: MainViewModel.GameProfile,
+    onDismiss: () -> Unit,
+    onSelect: (String) -> Unit
+) {
+    val modes = listOf(
+        "performance" to "性能优先",
+        "standard" to "标准",
+        "battery" to "省电"
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("游戏性能模式") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(game.appName, fontWeight = FontWeight.Bold)
+                Text(
+                    "需要安卓 12 或更新版本。仅当该游戏加入白名单并进入前台时应用；实际支持情况取决于设备厂商。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = TextMuted
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    modes.forEach { (id, label) ->
+                        FilterChip(
+                            selected = game.gameMode == id,
+                            onClick = {
+                                onSelect(id)
+                                onDismiss()
+                            },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+@Composable
+fun CrosshairConfigDialog(
+    viewModel: MainViewModel,
+    onDismiss: () -> Unit
+) {
+    val currentColorHex by viewModel.crosshairColorHex.collectAsState()
+    val currentSize by viewModel.crosshairSizeDp.collectAsState()
+    val currentStroke by viewModel.crosshairStrokeDp.collectAsState()
+
+    var selectedColor by remember { mutableStateOf(currentColorHex) }
+    var selectedSize by remember { mutableStateOf(currentSize) }
+    var selectedStroke by remember { mutableStateOf(currentStroke) }
+
+    val presetColors = listOf(
+        0xFF00E5FF.toInt(), // Cyan
+        0xFF00E676.toInt(), // Green
+        0xFFFF5252.toInt(), // Red
+        0xFFFFD600.toInt(), // Yellow
+        0xFFFFFFFF.toInt()  // White
+    )
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("准星悬浮窗设置") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                // Color Picker Row
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("准星颜色", fontSize = 12.sp, color = TextMuted)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        presetColors.forEach { color ->
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(Color(color))
+                                    .border(
+                                        width = if (selectedColor == color) 3.dp else 1.dp,
+                                        color = if (selectedColor == color) TextPrimary else Color.Transparent,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { selectedColor = color }
+                            )
+                        }
+                    }
+                }
+
+                // Size Slider
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("准星大小：${selectedSize} dp", fontSize = 12.sp, color = TextMuted)
+                    Slider(
+                        value = selectedSize.toFloat(),
+                        onValueChange = { selectedSize = it.toInt() },
+                        valueRange = 16f..48f,
+                        steps = 7
+                    )
+                }
+
+                // Stroke Slider
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text("线条粗细：${selectedStroke} dp", fontSize = 12.sp, color = TextMuted)
+                    Slider(
+                        value = selectedStroke.toFloat(),
+                        onValueChange = { selectedStroke = it.toInt() },
+                        valueRange = 1f..6f,
+                        steps = 4
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = {
+                    viewModel.updateCrosshairSettings(selectedColor, selectedSize, selectedStroke)
+                    onDismiss()
+                }
+            ) {
+                Text("保存")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancel")
+            }
+        }
+    )
+}
+
+@Composable
+fun AdbGuideDialog(onDismiss: () -> Unit) {
+    val steps = listOf(
+        "1. 从应用商店或 Shizuku 官方页面安装 Shizuku。",
+        "2. 打开系统设置中的“关于手机”，连续点击“版本号”以开启开发者选项。",
+        "3. 进入开发者选项，开启无线调试，并保持 Wi-Fi 连接。",
+        "4. 打开 Shizuku，按照无线调试页面的步骤使用配对码完成配对。",
+        "5. 在 Shizuku 中通过无线调试启动服务。",
+        "6. 返回本应用，点击顶部刷新按钮，再点击“授予权限”。"
+    )
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Shizuku 快速设置指南") },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    "需要安卓 11 或更新版本，无需电脑。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = NeonCyan
+                )
+                steps.forEach { step ->
+                    Text(step, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+                Text(
+                    "手机重启后，可能需要重新启动 Shizuku 服务。",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = NeonGreen
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("知道了")
+            }
+        }
+    )
+}
