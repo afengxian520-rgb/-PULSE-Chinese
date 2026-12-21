@@ -93,6 +93,10 @@ replace(ui/"DashboardScreen.kt",[
 ('1% low ','1% 低帧率 '),
 ('Hz panel','Hz 屏幕'),
 ])
+replace(ui/"DashboardScreen.kt",[
+    ('"Reticle Size: ${selectedSize}dp"', '"准星大小：${selectedSize} dp"'),
+    ('"Stroke Thickness: ${selectedStroke}dp"', '"线条粗细：${selectedStroke} dp"'),
+])
 replace(ui/"ExtraTweaksSection.kt",[
 ('"Managed by device firmware. XZ mode never overrides temperature limits."','"温度管理由设备固件负责。XZ 模式不会覆写温控上限。"'),
 ('"Stop Auto Tap"','"停止自动点击"'),
