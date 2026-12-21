@@ -469,13 +469,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (activeProfilePackage != packageName || !_isSnapdragonProfileActive.value ||
                 !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
             ) return@launch
-            performanceEngine.setAndroidGameMode(packageName, targetMode) {
+            performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
                 activeProfilePackage == packageName &&
                     _isSnapdragonProfileActive.value &&
                     telemetryHub.foregroundPackage.value == packageName &&
                     _installedGames.value.any { it.packageName == packageName && it.isOptimized }
-            }
-                .onSuccess {
+            }).onSuccess {
                     lastSnapdragonThermalModePackage = packageName
                     lastSnapdragonThermalMode = targetMode
                     _userFeedbackMessage.emit("温控策略已为白名单游戏请求${targetMode}模式。")
@@ -586,16 +585,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
             Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
         } else game.gameMode
-        performanceEngine.setAndroidGameMode(game.packageName, mode) {
-                    _isSnapdragonProfileActive.value &&
-                        activeProfilePackage == game.packageName &&
-                        telemetryHub.foregroundPackage.value == game.packageName &&
-                        _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
-                } {
+        performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
             telemetryHub.foregroundPackage.value == game.packageName &&
                 _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
-        }
-            .onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求该游戏专属 $mode 模式，未修改其他应用或全局图形设置。") }
+        }).onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求该游戏专属 $mode 模式，未修改其他应用或全局图形设置。") }
             .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受该游戏模式请求（${it.message}）。") }
     }
 
@@ -619,12 +612,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (game != null) {
                 val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
-                performanceEngine.setAndroidGameMode(game.packageName, mode) {
+                performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
                     _isSnapdragonProfileActive.value &&
                         telemetryHub.foregroundPackage.value == game.packageName &&
                         _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
-                }
-                    .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }
+                }).onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }
                     .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受游戏模式请求：${it.message}") }
             } else {
                 _userFeedbackMessage.emit("骁龙 7 Gen 3 芯片策略已开启；只有游戏白名单中的游戏会应用专属配置。没有启用任何全局图形、刷新率或温控覆写。")
@@ -642,12 +634,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastSnapdragonThermalAttemptAtMs = 0L
         val active = _installedGames.value.firstOrNull { it.packageName == activeProfilePackage }
         if (active != null) {
-            performanceEngine.setAndroidGameMode(active.packageName, active.gameMode) {
+            performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, shouldApply = {
                 activeProfilePackage == active.packageName &&
                     telemetryHub.foregroundPackage.value == active.packageName &&
                     _installedGames.value.any { it.packageName == active.packageName && it.isOptimized }
-            }
-                .onFailure { _userFeedbackMessage.emit("${active.appName}：恢复已保存游戏模式失败：${it.message}") }
+            }).onFailure { _userFeedbackMessage.emit("${active.appName}：恢复已保存游戏模式失败：${it.message}") }
         }
         _userFeedbackMessage.emit("骁龙 7 Gen 3 芯片策略已关闭；其他 XZ 功能保持原状。")
     }
@@ -1232,12 +1223,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (activeProfilePackage != packageName ||
                     !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
                 ) return@launch
-                performanceEngine.setAndroidGameMode(packageName, clean) {
+                performanceEngine.setAndroidGameMode(packageName, clean, shouldApply = {
                     activeProfilePackage == packageName &&
                         telemetryHub.foregroundPackage.value == packageName &&
                         _installedGames.value.any { it.packageName == packageName && it.isOptimized }
-                }
-                    .onSuccess {
+                }).onSuccess {
                         if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                             lastSnapdragonThermalModePackage = packageName
                             lastSnapdragonThermalMode = clean
@@ -1270,7 +1260,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     lastSnapdragonThermalAttemptAtMs = 0L
                 }
                 viewModelScope.launch(Dispatchers.IO) {
-                    performanceEngine.resetAndroidGameMode(updated.packageName) { activeProfilePackage != updated.packageName }
+                    performanceEngine.resetAndroidGameMode(updated.packageName, shouldReset = { activeProfilePackage != updated.packageName })
                         .onFailure {
                             Log.w(TAG, "Could not reset Game Mode for " + updated.packageName + ": " + it.message)
                             _userFeedbackMessage.emit("未能恢复" + updated.appName + "的系统默认游戏模式，请检查设备是否支持。")
@@ -1295,12 +1285,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                 Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
             } else game.gameMode
-            performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode) {
+            performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, shouldApply = {
                 activeProfilePackage == game.packageName &&
                     telemetryHub.foregroundPackage.value == game.packageName &&
                     _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
-            }
-                .onSuccess {
+            }).onSuccess {
                     if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                         lastSnapdragonThermalModePackage = game.packageName
                         lastSnapdragonThermalMode = requestedGameMode
@@ -1550,7 +1539,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Restores the previous game's package mode and only this session's own switches. */
     private suspend fun endGameSession(gamePackage: String? = null) {
         if (gamePackage != null) {
-            performanceEngine.resetAndroidGameMode(gamePackage) { activeProfilePackage != gamePackage }.onFailure {
+            performanceEngine.resetAndroidGameMode(gamePackage, shouldReset = { activeProfilePackage != gamePackage }).onFailure {
                 Log.w(TAG, "Could not restore Game Mode for $gamePackage: ${it.message}")
                 _userFeedbackMessage.emit("未能将该游戏恢复为标准模式：${it.message}")
             }
