@@ -45,7 +45,8 @@ fun Snapdragon7Gen3PerformancePage(
     games: List<MainViewModel.GameProfile>,
     onToggleProfile: () -> Unit,
     onToggleWhitelist: (MainViewModel.GameProfile) -> Unit,
-    onSetPerformanceMode: (MainViewModel.GameProfile) -> Unit
+    onSetPerformanceMode: (MainViewModel.GameProfile) -> Unit,
+    onCompileAppProfile: (MainViewModel.GameProfile) -> Unit
 ) {
     val assessment = Snapdragon7Gen3Policy.assess(
         thermalStatus = telemetry.thermalStatus,
@@ -146,6 +147,9 @@ fun Snapdragon7Gen3PerformancePage(
                     if (game.isOptimized) {
                         OutlinedButton(onClick = { onSetPerformanceMode(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
                             Text("为 ${game.appName} 设为性能模式")
+                        }
+                        OutlinedButton(onClick = { onCompileAppProfile(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
+                            Text(if (game.isCompiled) "重新编译 ${game.appName} 应用代码" else "编译 ${game.appName} 应用代码（AOT）")
                         }
                     }
                 }

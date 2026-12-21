@@ -1055,6 +1055,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun compileGameShaders(game: GameProfile) {
         viewModelScope.launch {
+            if (!_installedGames.value.any { it.packageName == game.packageName && it.isOptimized }) {
+                _userFeedbackMessage.emit("请先将 ${game.appName} 加入游戏白名单，再执行该游戏的代码编译。")
+                return@launch
+            }
             _isBusy.value = true
             try {
                 val res = performanceEngine.compileAppSpeedProfile(game.packageName).getOrThrow()
@@ -1062,7 +1066,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
 
                 val updated = _installedGames.value.map {
-                    if (it.packageName == game.packageName) it.copy(isCompiled = true, isOptimized = true)
+                    if (it.packageName == game.packageName) it.copy(isCompiled = true)
                     else it
                 }
                 _installedGames.value = updated
