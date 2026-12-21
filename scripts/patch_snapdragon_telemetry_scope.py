@@ -9,9 +9,10 @@ start=s.index("    val assessment = Snapdragon7Gen3Policy.assess(")
 end=s.index("    Column(verticalArrangement",start)
 block="""    // Thermal status and component temperatures are device-wide signals. Frame metrics are
     // attributed to a game only when the telemetry source identifies a package on the whitelist.
-    val measuredGameWhitelisted = games.any {
+    val measuredGame = games.firstOrNull {
         it.packageName == telemetry.measuredPackage && it.isOptimized
     }
+    val measuredGameWhitelisted = measuredGame != null
     val frameFps = telemetry.fps.takeIf { measuredGameWhitelisted }
     val frameTime = telemetry.frametimeMs.takeIf { measuredGameWhitelisted }
     val onePercentLow = telemetry.onePercentLowFps.takeIf { measuredGameWhitelisted }
@@ -21,13 +22,19 @@ block="""    // Thermal status and component temperatures are device-wide signal
         fps = frameFps,
         frametimeMs = frameTime,
         onePercentLowFps = onePercentLow,
-        jankPercentage = jank
+        jankPercentage = jank,
+        preferredGameMode = measuredGame?.gameMode ?: "performance"
     )
     val modeLabel = when (assessment.recommendedGameMode) {
         "performance" -> "性能优先"
         "standard" -> "标准模式"
         "battery" -> "省电模式"
         else -> "系统默认"
+    }
+    val modeAdvice = when {
+        !isProfileActive -> "芯片智能策略尚未启用。"
+        measuredGame == null -> "当前没有正在采样的白名单游戏，暂不显示游戏模式建议。"
+        else -> "当前白名单游戏建议模式：$modeLabel"
     }
     val frameSourceLabel = when {
         telemetry.frameSource.contains("surface", ignoreCase = true) -> "系统帧统计"
@@ -54,5 +61,9 @@ s=s.replace('Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontW
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)''')
+
+s=s.replace('Text("建议此游戏的运行模式：\${modeLabel}", color = NeonGreen, fontSize = 12.sp)',
+            'Text(modeAdvice, color = NeonGreen, fontSize = 12.sp)')
+
 page.write_text(s,encoding="utf-8")
 print("Game FPS assessment now uses only measured whitelist-game data; device thermals are labeled system-wide.")
