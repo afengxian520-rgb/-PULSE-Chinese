@@ -45,7 +45,7 @@ s=s.replace("CPU 频率实测：","整机处理器频率实测：")
 s=s.replace("telemetry.frameSource","frameSourceLabel")
 # The replacement above also changed the frameSourceLabel initializer. Restore its source reads.
 s=s.replace("when {\\n        frameSourceLabel.contains", "when {\\n        telemetry.frameSource.contains")
-s=s.replace("&& frameSourceLabel == \"n/a\"", "&& telemetry.frameSource == \"n/a\"")
+s=s.replace("frameSourceLabel == \"n/a\"", "telemetry.frameSource == \"n/a\"")
 s=s.replace('Text(assessment.frameTitle, color = TextPrimary, fontWeight = FontWeight.SemiBold)',
 '''Text(
                     if (measuredGameWhitelisted) "已识别白名单游戏的帧率数据"
