@@ -8,6 +8,7 @@ on:
       - 'scripts/patch_snapdragon_page.py'
       - 'scripts/snapdragon_payload/**'
       - 'scripts/patch_game_session_isolation.py'
+      - 'scripts/patch_snapdragon_compile_button.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -99,6 +100,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_game_session_isolation.py "$PROJECT_DIR"
+
+      - name: Add whitelist-gated per-game AOT optimization
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_snapdragon_compile_button.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
