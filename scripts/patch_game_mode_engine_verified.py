@@ -231,30 +231,31 @@ if old_gate in engine:
 elif "if (!shouldCompile())" not in engine:
     raise SystemExit("ART gate insertion point missing")
 
-old_restore = '''            val originalMode = prefs.getString("gamemode/original/$pkg", null) ?: "standard"
-            val restored = shell.execute("cmd game mode $originalMode $pkg")
-                .getOrNull()?.exitCode == 0
-            if (restored) {
-                untrackPackage("gamemode", pkg)
-                prefs.edit().remove("gamemode/original/$pkg").apply()
-            } else {
-                problems += "未能将 $pkg 恢复为原来的游戏模式"
-            }'''
-new_restore = '''            val originalMode = prefs.getString("gamemode/original/$pkg", null)
-            if (originalMode !in setOf("standard", "performance", "battery")) {
-                problems += "$pkg 缺少可信的原始游戏模式快照；没有猜测恢复值"
-                continue
-            }
-            val command = shell.execute("cmd game mode $originalMode $pkg").getOrNull()
-            val verified = if (command?.exitCode == 0) {
-                readOut("cmd game list-modes $pkg")?.let { GameModeOutputParser.parse(it)?.currentMode }
-            } else null
-            if (verified == originalMode) {
-                untrackPackage("gamemode", pkg)
-                prefs.edit().remove("gamemode/original/$pkg").apply()
-            } else {
-                problems += "未能确认 $pkg 已恢复到原来的游戏模式"
-            }'''
+old_restore = '''                    val originalMode = prefs.getString("gamemode/original/$pkg", null) ?: "standard"
+                    val restored = shell.execute("cmd game mode $originalMode $pkg")
+                        .getOrNull()?.exitCode == 0
+                    if (restored) {
+                        untrackPackage("gamemode", pkg)
+                        prefs.edit().remove("gamemode/original/$pkg").apply()
+                    } else {
+                        problems += "未能将 $pkg 恢复为原来的游戏模式"
+                    }'''
+new_restore = '''                    val originalMode = prefs.getString("gamemode/original/$pkg", null)
+                    if (originalMode !in setOf("standard", "performance", "battery")) {
+                        problems += "$pkg 缺少可信的原始游戏模式快照；没有猜测恢复值"
+                        continue
+                    }
+                    val command = shell.execute("cmd game mode $originalMode $pkg").getOrNull()
+                    val verified = if (command?.exitCode == 0) {
+                        readOut("cmd game list-modes $pkg")?.let { GameModeOutputParser.parse(it)?.currentMode }
+                    } else null
+                    if (verified == originalMode) {
+                        untrackPackage("gamemode", pkg)
+                        prefs.edit().remove("gamemode/original/$pkg").apply()
+                    } else {
+                        problems += "未能确认 $pkg 已恢复到原来的游戏模式"
+                    }'''
+
 if old_restore in engine:
     engine = engine.replace(old_restore, new_restore, 1)
 elif new_restore not in engine:
