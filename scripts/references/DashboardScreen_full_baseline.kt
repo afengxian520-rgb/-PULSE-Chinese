@@ -183,7 +183,7 @@ fun DashboardScreen(
                         )
                         Column {
                             Text(
-                                text = "HyperBoost",
+                                text = "XZ 模式 7.3",
                                 style = MaterialTheme.typography.titleMedium.copy(
                                     fontWeight = FontWeight.Black,
                                     letterSpacing = 0.3.sp
@@ -794,211 +794,54 @@ fun EasyEnableOptimizationSection(
     onSelectDns: (String?) -> Unit,
     onTrimCaches: () -> Unit
 ) {
-    val activeCount = listOf(
-        isTouchBoostActive,
-        isZeroAnimationActive,
-        isWifiGamingActive
-    ).count { it }
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         SectionHeader(
-            title = "快捷性能模块",
-            trailing = "已启用 $activeCount/3 项"
+            title = "游戏专属性能控制",
+            trailing = "严格白名单隔离"
         )
-
-        // 1. Touch Prediction Card
-        EasyToggleCard(
-            title = "触控响应优化（系统级·手动）",
-            description = "启用设备支持的安卓触控预测设置；不会修改未经验证的触控防抖和长按参数。",
-            icon = Icons.Default.TouchApp,
-            isActive = isTouchBoostActive,
-            onToggle = onToggleTouch,
-            tag = "toggle_touch_boost",
-            status = if (isTouchBoostActive) "此设备已验证" else null
-        )
-
-        // 2. Zero Window Animations Card
-        EasyToggleCard(
-            title = "关闭窗口动画（0 倍）",
-            description = "关闭窗口动画，减少界面切换动画带来的等待感。",
-            icon = Icons.Default.Speed,
-            isActive = isZeroAnimationActive,
-            onToggle = onToggleAnimations,
-            tag = "toggle_zero_animations"
-        )
-
-        // 3. Wi-Fi Gaming Low-Latency Card
-        EasyToggleCard(
-            title = "Wi-Fi 低延迟模式（系统级·手动）",
-            description = "在设备支持时减少 Wi-Fi 省电策略造成的网络延迟。",
-            icon = Icons.Default.Wifi,
-            isActive = isWifiGamingActive,
-            onToggle = onToggleWifi,
-            tag = "toggle_wifi_gaming",
-            status = if (isWifiGamingActive) "此设备已验证" else null
-        )
-
+        HbCard(contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Security, contentDescription = null, tint = NeonGreen)
+                    Text(
+                        "仅当前前台白名单游戏可启用加速",
+                        color = TextPrimary,
+                        style = MaterialTheme.typography.titleMedium,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                Text(
+                    "XZ 7.3 只向已加入白名单且处于前台的游戏包发送 Android Game Mode 请求和经核验的 ART 指令。离开游戏或移出白名单后，立即停止请求并恢复该游戏原模式。",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
         HbCard(contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("其他应用隔离保护", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "游戏隔离与视频兼容保护",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary
-                )
-                Text(
-                    "游戏加速只向当前前台白名单游戏发送按包名的 Android 游戏模式和 ART 指令。全局 Vulkan、SurfaceFlinger、刷新率、温控和后台清理不会由游戏加速触发。触控、动画和 Wi-Fi 开关是独立手动系统设置，启用后会影响其他应用，不属于游戏加速。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    "全局刷新率、Vulkan、SurfaceFlinger、系统触控、窗口动画、Wi-Fi、省电模式、固定性能模式、私人 DNS 和后台清理均不会由 XZ 游戏加速启用。相关全局性能开关已锁定为恢复优先，避免影响视频播放、桌面和普通应用。",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
                 )
             }
         }
-
         HbCard(contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("全局刷新率锁定已停用", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text("系统显示由设备管理", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "XZ 不再强制修改系统刷新率。屏幕刷新由 Android 与设备固件自行管理，避免干预视频播放器和其他应用。",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = TextSecondary
+                    "屏幕刷新率、图形渲染器和温控由 Android 与设备固件自行管理。XZ 不写入全局刷新率或 CPU/GPU 频率节点，不关闭固件温控。",
+                    color = TextSecondary,
+                    style = MaterialTheme.typography.bodySmall
                 )
-            }
-        }
-
-        // Refresh Rate Selector Card
-        HbCard(contentPadding = PaddingValues(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(11.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(11.dp))
-                        .background(NeonCyan.copy(alpha = 0.13f)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(19.dp))
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        "刷新率锁定",
-                        style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                        color = TextPrimary
-                    )
-                    Text(
-                        if (isGlobalHighRefreshActive) "当前由全局高刷新率功能控制；关闭该功能后才能手动选择。" else "请选择设备系统报告支持的刷新率。",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = TextMuted,
-                        fontSize = 11.sp
-                    )
-                }
-                StatChip(label = "${selectedRefreshRate}Hz", color = NeonGreen)
-            }
-
-            Row(
-                modifier = Modifier.horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                supportedRefreshRates.forEach { hz ->
-                    val isSelected = selectedRefreshRate == hz
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { onSelectRefreshRate(hz) },
-                        enabled = !isGlobalHighRefreshActive,
-                        label = { Text("${hz}Hz") },
-                        modifier = Modifier.testTag("btn_hz_$hz"),
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = NeonCyan.copy(alpha = 0.16f),
-                            selectedLabelColor = NeonCyan,
-                            labelColor = TextMuted
-                        )
-                    )
-                }
-            }
-        }
-
-        // DNS & Cache Row
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            // DNS Selector Card
-            Card(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable {
-                        when (selectedDns) {
-                            null -> onSelectDns(PerformanceEngine.DNS_CLOUDFLARE)
-                            PerformanceEngine.DNS_CLOUDFLARE -> onSelectDns(PerformanceEngine.DNS_GOOGLE)
-                            else -> onSelectDns(null)
-                        }
-                    },
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, Color(0x12FFFFFF))
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Default.Dns, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
-                        Text("游戏 DNS 设置", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    }
-                    Text(
-                        text = when (selectedDns) {
-                            PerformanceEngine.DNS_CLOUDFLARE -> "Cloudflare 1.1.1.1"
-                            PerformanceEngine.DNS_GOOGLE -> "Google DNS"
-                            else -> "系统默认（点击切换）"
-                        },
-                        fontSize = 11.sp,
-                        color = if (selectedDns != null) NeonGreen else TextSecondary,
-                        maxLines = 1
-                    )
-                }
-            }
-
-            // Cache Trim Button Card
-            Card(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(18.dp))
-                    .clickable { onTrimCaches() },
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, Color(0x12FFFFFF))
-            ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(Icons.Default.CleaningServices, contentDescription = null, tint = ElectricOrange, modifier = Modifier.size(16.dp))
-                        Text("整理缓存", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                    }
-                    Text(
-                        text = "整理应用缓存（最多 5 GB）",
-                        fontSize = 11.sp,
-                        color = TextSecondary,
-                        maxLines = 1
-                    )
-                }
             }
         }
     }
 }
-
-/** Resolution presets plus the extra gaming tuning toggles. */
 @Composable
 fun GamingTuningSection(
     isCachedFreezerActive: Boolean,
