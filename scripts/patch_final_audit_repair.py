@@ -239,8 +239,8 @@ if old in s:
 elif new not in s:
     raise SystemExit("Could not locate compileGameShaders block")
 for old, new in {
-    '"$label couldn\\'t be enabled. Your phone may not support this feature, or Android may be blocking it. Check the required permission or Shizuku connection, then try again."':
-    '"$label暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。"',
+    "\"$label couldn't be enabled. Your phone may not support this feature, or Android may be blocking it. Check the required permission or Shizuku connection, then try again.\"":
+    "\"$label暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。\"",
     '"$label error: ${e.message}"': '"$label执行失败：${e.message}"',
     '"Freeze error: ${e.message}"': '"冻结应用失败：${e.message}"',
     '"Background limit error: ${e.message}"': '"后台限制设置失败：${e.message}"',
@@ -262,10 +262,10 @@ for old, new in {
     '"HyperBoost Engine Pro $currentName is the latest version."': '"当前安装的 XZ 模式版本 $currentName 已是最新版本。"',
     '"HyperBoost Engine Pro ${update.version} is available."': '"XZ 模式发现新版本 ${update.version}。"',
     '"Your installed version is no longer supported. Update to continue."': '"当前安装的版本已停止支持，请更新后继续使用。"',
-    '"To install updates, please enable \\'Install unknown apps\\' for HyperBoost."': '"要安装更新，请在系统设置中允许 XZ 模式安装未知应用。"',
+    "\"To install updates, please enable 'Install unknown apps' for HyperBoost.\"":
     '"Open this address manually:\\\\n\\\\n$downloadPage"': '"请在浏览器中手动打开以下地址：\\\\n\\\\n$downloadPage"',
     '"Unable to download or verify the update."': '"无法下载或验证更新文件。"',
-    '"Android\\'s package installer could not be opened (${e.message}). "': '"无法打开安卓安装程序（${e.message}）。"',
+    "\"Android's package installer could not be opened (${e.message}). \"":
     '"Share the APK and install it manually."': '"请分享安装包，并在系统文件管理器中手动安装。"',
     '"The update is in app storage."': '"更新文件仍保存在应用存储空间。"',
     '"Sharing the APK does not install it."': '"分享安装包不会自动完成安装。"',
