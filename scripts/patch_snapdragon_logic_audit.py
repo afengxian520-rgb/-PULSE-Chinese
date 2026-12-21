@@ -180,12 +180,22 @@ page = page.replace("CPU：1×Prime 最高 2.63 GHz · 3×性能核最高 2.4 GH
 page = page.replace("GPU：Qualcomm Adreno · Vulkan 1.3 / OpenCL 2.0 FP · 实际频率由设备固件动态调度", "图形处理器：高通 Adreno · 支持 Vulkan 1.3 / OpenCL 2.0 FP · 实际频率由设备固件动态调度")
 page = page.replace("注意：这里展示的是平台规格上限，不代表实时频率，也不会强制锁定最高频率。", "注意：以上为平台规格，不是实时频率；本页面不会强制锁定最高频率。")
 page = page.replace("编译", "预编译")
+page = page.replace(
+    '    val whitelisted = games.count { it.isOptimized }',
+    '''    val displayChipsetName = when (chipsetName) {
+        "Qualcomm Snapdragon 7 Gen 3" -> "高通骁龙 7 Gen 3"
+        "SoC 未知" -> "芯片型号未知"
+        else -> chipsetName
+    }
+    val whitelisted = games.count { it.isOptimized }'''
+)
+page = page.replace('$chipsetName · 芯片型号识别成功', '$displayChipsetName · 芯片型号识别成功')
+page = page.replace('当前设备：$chipsetName · 未匹配支持的芯片型号', '当前设备：$displayChipsetName · 未匹配支持的芯片型号')
+page = page.replace('建议此游戏的运行模式：\${modeLabel}', '\${modeAdvice}')
 page_path.write_text(page, encoding="utf-8")
 
 detector_path = root / "core/ChipsetProfileDetector.kt"
 detector = detector_path.read_text(encoding="utf-8")
-detector = detector.replace('"Qualcomm Snapdragon 7 Gen 3"', '"高通骁龙 7 Gen 3"')
-detector = detector.replace('"SoC 未知"', '"芯片型号未知"')
 detector_path.write_text(detector, encoding="utf-8")
 
 print("Applied Snapdragon import repair and game-profile audit corrections.")
