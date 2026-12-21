@@ -9,6 +9,7 @@ on:
       - 'scripts/snapdragon_payload/**'
       - 'scripts/patch_game_session_isolation.py'
       - 'scripts/patch_snapdragon_compile_button.py'
+      - 'scripts/patch_snapdragon_compile_fix.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -108,6 +109,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_snapdragon_compile_button.py "$PROJECT_DIR"
+
+      - name: Fix Snapdragon policy import
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_snapdragon_compile_fix.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
