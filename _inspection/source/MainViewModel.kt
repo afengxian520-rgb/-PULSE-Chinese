@@ -489,7 +489,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeProfilePackage = pkg
             _userFeedbackMessage.emit("白名单游戏已识别：${game.appName}，正在应用该游戏的独立档案。")
             applyGameProfile(game)
-            startGameSession()
+            // Legacy DND, rotation, keep-awake and background cleanup remain available
+            // as separate user-controlled tools, but are not auto-run by game-only profiles.
         } else if (activeProfilePackage != null) {
             val left = activeProfilePackage
             activeProfilePackage = null
@@ -1380,16 +1381,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             releaseRefreshCap()
         }
 
-        // Low free RAM while an optimized game is running: clear cached background apps (with a cooldown).
+        // Observe low RAM during a game, but do not force-stop unrelated apps as a game boost action.
         val freePct = if (t.ramTotalMb > 0) (t.ramTotalMb - t.ramUsedMb) * 100f / t.ramTotalMb else 100f
         val now = System.currentTimeMillis()
         if (activeProfilePackage != null && freePct < GUARD_LOW_RAM_FREE_PCT &&
             now - lastAutoCleanMs > GUARD_CLEAN_COOLDOWN_MS
         ) {
             lastAutoCleanMs = now
-            performanceEngine.killBackgroundApps().onSuccess {
-                _userFeedbackMessage.emit("Stability Guard: only ${freePct.toInt()}% RAM free, background apps cleared.")
-            }
+            _userFeedbackMessage.emit("游戏运行期间可用 RAM 约 ${freePct.toInt()}%；为保护其他应用，不自动结束任何后台进程。")
         }
     }
 
