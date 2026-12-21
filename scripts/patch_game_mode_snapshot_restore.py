@@ -29,8 +29,11 @@ methods = r'''    /**
         val originalKey = "gamemode/original/$packageName"
         val alreadyTracked = packageName in trackedPackages("gamemode")
         if (!prefs.contains(originalKey)) {
-            val modeOutput = readOut("cmd game list-modes $packageName")
-            val originalMode = modeOutput?.let {
+            // Builds before this snapshot feature tracked only whether XZ changed a game.
+            // Their documented exit behaviour restored STANDARD, so migrate legacy tracked entries
+            // to STANDARD instead of accidentally snapshotting the already-overridden mode.
+            val modeOutput = if (alreadyTracked) null else readOut("cmd game list-modes $packageName")
+            val originalMode = if (alreadyTracked) "standard" else modeOutput?.let {
                 Regex("current mode:\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
                     .find(it)?.groupValues?.get(1)?.lowercase()
             }
