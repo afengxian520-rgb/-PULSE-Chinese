@@ -379,6 +379,226 @@ if before_restore_command in s:
 elif "已在恢复写入前取消过期请求" not in s:
     raise SystemExit("Game Mode restore pre-write guard insertion point missing")
 
+
+# Block the remaining legacy system-wide settings. Their restore paths remain available.
+s = region(
+    s,
+    "    /** Screen stays on while plugged in (AC + USB + wireless). */",
+    "    /** Custom screen-off timeout; null restores the user's own value. */",
+    '''    /** Global screen-awake changes are disabled; restoring the original value remains supported. */
+    suspend fun setStayAwakeWhileCharging(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级屏幕常亮设置。"
+        )) else flagged("stayawake", false) {
+            runAll("充电时的屏幕行为已恢复。", { restoreSetting("global", "stay_on_while_plugged_in") })
+        }
+
+''',
+    "lock global stay-awake"
+)
+
+s = region(
+    s,
+    "    /** Custom screen-off timeout; null restores the user's own value. */",
+    "    /** Locks rotation to landscape (games that don't rotate cleanly on their own). */",
+    '''    /** System screen timeout is restore-only in strict game isolation mode. */
+    suspend fun setScreenTimeout(ms: Int?): Result<String> =
+        if (ms != null) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级屏幕休眠时间。"
+        )) else flagged("timeout", false) {
+            runAll("屏幕休眠时间已恢复。", { restoreSetting("system", "screen_off_timeout") })
+        }
+
+''',
+    "lock global screen timeout"
+)
+
+s = region(
+    s,
+    "    /** Locks rotation to landscape (games that don't rotate cleanly on their own). */",
+    "    /** Stops background Bluetooth scans and the always-on cellular link while on Wi-Fi. */",
+    '''    /** System rotation is restore-only; the game app controls its own supported orientation. */
+    suspend fun setLandscapeLock(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不强制改变系统屏幕方向。"
+        )) else flagged("landscape", false) {
+            runAll(
+                "自动旋转设置已恢复。",
+                { restoreSetting("system", "accelerometer_rotation") },
+                { restoreSetting("system", "user_rotation") }
+            )
+        }
+
+''',
+    "lock global landscape"
+)
+
+s = region(
+    s,
+    "    /** Stops background Bluetooth scans and the always-on cellular link while on Wi-Fi. */",
+    "    /** Touch dots + coordinate bar. Handy for finding Auto Tap X/Y. */",
+    '''    /** Global radio policy is restore-only; no Bluetooth or mobile-data setting is changed. */
+    suspend fun setRadioQuiet(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改全局蓝牙扫描或移动网络策略。"
+        )) else flagged("radio", false) {
+            runAll(
+                "无线网络后台行为已恢复。",
+                { restoreSetting("global", "ble_scan_always_enabled") },
+                { restoreSetting("global", "mobile_data_always_on") }
+            )
+        }
+
+''',
+    "lock global radio"
+)
+
+s = region(
+    s,
+    "    /** Touch dots + coordinate bar. Handy for finding Auto Tap X/Y. */",
+    "    // ---- Visuals ----",
+    '''    /** System touch-coordinate overlays are restore-only and are never enabled by game tools. */
+    suspend fun setTouchOverlay(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不在其他应用中显示系统级触控坐标。"
+        )) else flagged("touchoverlay", false) {
+            runAll(
+                "触控位置显示已关闭。",
+                { restoreSetting("system", "show_touches") },
+                { restoreSetting("system", "pointer_location") }
+            )
+        }
+
+''',
+    "lock global touch overlay"
+)
+
+s = region(
+    s,
+    "    suspend fun setNightLight(enable: Boolean)",
+    "    /** Monochrome display:",
+    '''    suspend fun setNightLight(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级护眼显示策略。"
+        )) else flagged("nightlight", false) {
+            runAll("夜间护眼模式已恢复。", { restoreSetting("secure", "night_display_activated") })
+        }
+
+''',
+    "lock global night light"
+)
+
+s = region(
+    s,
+    "    /** Monochrome display:",
+    "    /** Extra Dim (Android 12+),",
+    '''    /** System grayscale is restore-only; XZ never changes display colour for other apps. */
+    suspend fun setGrayscale(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级屏幕颜色策略。"
+        )) else flagged("grayscale", false) {
+            runAll(
+                "屏幕颜色设置已恢复。",
+                { restoreSetting("secure", "accessibility_display_daltonizer_enabled") },
+                { restoreSetting("secure", "accessibility_display_daltonizer") }
+            )
+        }
+
+''',
+    "lock global grayscale"
+)
+
+s = region(
+    s,
+    "    /** Extra Dim (Android 12+),",
+    "    /** System font scale 0.7-1.5;",
+    '''    /** System Extra Dim is restore-only in game isolation mode. */
+    suspend fun setExtraDim(level: Int?): Result<String> =
+        if (level != null) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级额外调暗设置。"
+        )) else flagged("dim", false) {
+            runAll(
+                "额外调暗已恢复。",
+                { restoreSetting("secure", "reduce_bright_colors_activated") },
+                { restoreSetting("secure", "reduce_bright_colors_level") }
+            )
+        }
+
+''',
+    "lock global extra dim"
+)
+
+s = region(
+    s,
+    "    /** System font scale 0.7-1.5;",
+    "    /** Forces the dark theme (Android 10+);",
+    '''    /** System font scaling is restore-only in game isolation mode. */
+    suspend fun setFontScale(scale: Float?): Result<String> =
+        if (scale != null) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改系统级字体比例。"
+        )) else flagged("font", false) {
+            runAll("系统字体大小已恢复。", { restoreSetting("system", "font_scale") })
+        }
+
+''',
+    "lock global font scale"
+)
+
+s = region(
+    s,
+    "    /** Forces the dark theme (Android 10+);",
+    "    // ------------------------------------------------------------------------------------------\n    // State read-back & global restore",
+    '''    /** System dark-theme changes are restore-only in strict game isolation mode. */
+    suspend fun setForceDark(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不修改系统级深色主题。"
+            ))
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return Result.failure(UnsupportedOperationException("恢复旧版深色主题设置需要 Android 10 或更新版本"))
+        }
+        val original = prefs.getString("uimode_orig", "auto") ?: "auto"
+        return exec("cmd uimode night $original", "系统原有主题设置已恢复。", "恢复系统主题失败")
+            .onSuccess { markApplied("forcedark", false) }
+    }
+
+''',
+    "lock global force dark"
+)
+
+s = region(
+    s,
+    "    suspend fun setAdaptiveBrightnessOff(enable: Boolean)",
+    "    /** Shows Android's refresh-rate overlay",
+    '''    /** Global adaptive brightness is restore-only in game isolation mode. */
+    suspend fun setAdaptiveBrightnessOff(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不修改影响所有应用的自动亮度设置。"
+        )) else flagged("brightness", false) {
+            runAll("自动亮度设置已恢复。", { restoreSetting("system", "screen_brightness_mode") })
+        }
+
+''',
+    "lock global adaptive brightness"
+)
+
+s = region(
+    s,
+    "    /** Shows Android's refresh-rate overlay",
+    "    /**\n     * Thermal protection remains under the device firmware's control.",
+    '''    /** Global refresh-rate overlay is restore-only in game isolation mode. */
+    suspend fun setShowRefreshRate(enable: Boolean): Result<String> =
+        if (enable) Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不在其他应用界面显示系统级刷新率浮层。"
+        )) else flagged("showhz", false) {
+            runAll("屏幕刷新率显示设置已恢复。", { restoreSetting("system", "show_refresh_rate") })
+        }
+
+''',
+    "lock global refresh overlay"
+)
+
 core.write_text(s,encoding="utf-8")
 
 # Restore a complete, prebuilt 7.3 dashboard. Do not slice source ranges at build time.
