@@ -95,7 +95,7 @@ fun Snapdragon7Gen3PerformancePage(
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
                         Text("骁龙 7 Gen 3 专属性能中心", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
-                        Text(if (isSupported) "$chipsetName · 芯片型号识别成功" else "当前设备：$chipsetName · 未匹配支持的芯片型号", color = TextMuted, fontSize = 11.sp)
+                        Text(if (isSupported) "$displayChipsetName · 芯片型号识别成功" else "当前设备：$displayChipsetName · 未匹配支持的芯片型号", color = TextMuted, fontSize = 11.sp)
                     }
                 }
                 Text(
