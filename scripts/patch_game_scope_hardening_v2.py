@@ -381,77 +381,20 @@ elif "已在恢复写入前取消过期请求" not in s:
 
 core.write_text(s,encoding="utf-8")
 
-# Restore the last known-complete dashboard source before editing one bounded section.
+# Restore a complete, prebuilt 7.3 dashboard. Do not slice source ranges at build time.
 reference_dashboard = Path(__file__).resolve().parent / "references" / "DashboardScreen_full_baseline.kt"
 if not reference_dashboard.is_file():
     raise SystemExit("Complete DashboardScreen reference is missing")
 dashboard.write_text(reference_dashboard.read_text(encoding="utf-8"), encoding="utf-8")
-# Re-run the idempotent Chinese-label sweep after restoring the reference source.
+
+# Run the idempotent Chinese-label sweep after restoring the complete dashboard.
 sweep_script = Path(__file__).resolve().parent / "patch_chinese_ui_sweep.py"
 subprocess.run([sys.executable, str(sweep_script), str(project)], check=True)
 
-# Replace only the quick-performance section; all subsequent Compose components remain intact.
 d=dashboard.read_text(encoding="utf-8")
 d=d.replace('text = "HyperBoost",', 'text = "XZ 模式 7.3",', 1)
 d=d.replace('"Thanks for supporting HyperBoost!"', '"感谢支持 XZ 模式！"')
-start=d.find("@Composable\nfun EasyEnableOptimizationSection(")
-if start<0: raise SystemExit("EasyEnableOptimizationSection start missing")
-next_comp=d.find("\n@Composable\nfun GamingTuningSection(",start)
-if next_comp<0: raise SystemExit("GamingTuningSection boundary after quick section missing")
-signature_end=d.find(") {",start)
-if signature_end<0 or signature_end>next_comp: raise SystemExit("Quick section signature malformed")
-signature=d[start:signature_end+1]
-new_body=''' {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        SectionHeader(
-            title = "游戏专属性能控制",
-            trailing = "严格白名单隔离"
-        )
-        HbCard(contentPadding = PaddingValues(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(Icons.Default.Security, contentDescription = null, tint = NeonGreen)
-                    Text(
-                        "仅当前前台白名单游戏可启用加速",
-                        color = TextPrimary,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.padding(start = 8.dp)
-                    )
-                }
-                Text(
-                    "XZ 7.3 只向已加入白名单且处于前台的游戏包发送 Android Game Mode 请求和经核验的 ART 指令。离开游戏或移出白名单后，立即停止请求并恢复该游戏原模式。",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodyMedium
-                )
-            }
-        }
-        HbCard(contentPadding = PaddingValues(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("其他应用隔离保护", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "全局刷新率、Vulkan、SurfaceFlinger、系统触控、窗口动画、Wi-Fi、省电模式、固定性能模式、私人 DNS 和后台清理均不会由 XZ 游戏加速启用。相关全局性能开关已锁定为恢复优先，避免影响视频播放、桌面和普通应用。",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-        HbCard(contentPadding = PaddingValues(16.dp)) {
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("系统显示由设备管理", color = TextPrimary, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    "屏幕刷新率、图形渲染器和温控由 Android 与设备固件自行管理。XZ 不写入全局刷新率或 CPU/GPU 频率节点，不关闭固件温控。",
-                    color = TextSecondary,
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
-    }
-}'''
-d=d[:start]+signature+new_body+d[next_comp]
-for required_component in [
+required_components = [
     "fun GamingTuningSection(",
     "fun AdvancedTuningSection(",
     "fun ActionTile(",
@@ -463,9 +406,10 @@ for required_component in [
     "private fun GameModeDialog(",
     "fun CrosshairConfigDialog(",
     "fun AdbGuideDialog("
-]:
-    if required_component not in d:
-        raise SystemExit("Dashboard component was lost during patch: " + required_component)
+]
+for component in required_components:
+    if component not in d:
+        raise SystemExit("Dashboard component missing from restored source: " + component)
 dashboard.write_text(d,encoding="utf-8")
 
 # Improve chip page visual hierarchy and keep every visible title Chinese.
