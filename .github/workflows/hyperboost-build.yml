@@ -28,6 +28,7 @@ on:
       - 'scripts/patch_game_only_xz_ui.py'
       - 'scripts/patch_version_7_3.py'
       - 'scripts/patch_game_scope_hardening_v2.py'
+      - 'scripts/references/**'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
