@@ -17,6 +17,7 @@ import com.hyperboost.engine.core.EngineState
 import com.hyperboost.engine.core.PerformanceEngine
 import com.hyperboost.engine.core.RefreshRatePolicy
 import com.hyperboost.engine.core.ChipsetProfileDetector
+import com.hyperboost.engine.core.Snapdragon7Gen3Policy
 import com.hyperboost.engine.core.ShizukuManager
 import com.hyperboost.engine.services.MacroAutomationService
 import com.hyperboost.engine.services.AutoTapService
