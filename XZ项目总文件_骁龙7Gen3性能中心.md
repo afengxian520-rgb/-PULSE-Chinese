@@ -743,3 +743,42 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - 横屏 patch 脚本和视频派生资源仍在本地交付包中；本轮未成功把全部视频分片纳入 Git 树。不要把当前工作分支视为横屏 CI 已通过。
 - 真实待办：把 script gzip/base64 资产和完整、顺序正确的 video gzip/base64 分片写入横屏工作分支；提交后验证视频解码后的 SHA-256 必须为 `76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981`，再以 CI 编译、测试、APK 内视频 SHA、APK 身份和 artifact 上传全部通过作为交付条件。
 - 当前仍无横屏新版 APK、无手机实测结果；历史 Run #94 APK 仍是横屏改造前基线，不可交付为本轮成品。
+
+
+## 12.12 横屏版 7.3 已通过 CI 构建并交付（2026-12-21）
+
+### 最终构建
+
+- 最终修复提交：`b3bc3f331db66eaf943cc9bffff67c2f45554637`。
+- GitHub Actions Run #97：ID `50825338901`，结果 **success**。
+- 构建记录：https://github.com/afengxian520-rgb/-PULSE-Chinese/actions/runs/50825338901
+- Run #97 的横屏资源处理通过：脚本解码、视频分片拼接、gzip/base64 解码、视频哈希验证、横屏补丁应用全部成功；日志输出 `Landscape launcher installed and verified`。
+- Kotlin 编译、单元测试、APK 组装通过：`BUILD SUCCESSFUL in 4m 8s`；`compileDebugKotlin`、`testDebugUnitTest`、`assembleDebug` 均通过。
+- APK 身份及资源核验通过：applicationId=`com.aistudio.hyperboost.mkvxyz`（保持原值）；versionCode=`100074`；versionName=`7.3`；APK 内存在 `res/raw/xz_startup.mp4`，并且其 SHA-256 与构建输入一致。
+- 修复 Run #96（ID `50824539672`）失败原因：shell 的 checksum `printf` 格式把换行写成字面反斜线+n，导致 sha256sum 误把路径末尾的 `\n` 当成文件名；三处 checksum 格式均已修复。Run #96 的横屏资源/补丁阶段已通过，未进入编译。
+
+### 横屏界面核验
+
+- 已从最终构建产物导出的补丁后源码复查 `AndroidManifest.xml`，确认主 Activity 使用 `android:screenOrientation="landscape"`。
+- 横屏首页源码包含：左侧页面导航；顶部游戏管理/游戏设置快捷入口、游戏图标横列、搜索框与头像；游戏设置/游戏加速/实时监控工具三张横向功能卡；当前选中游戏的大型背景展示与启动按钮；右侧骁龙性能中心和游戏工具卡片。
+- 启动视频通过独立 `HyperBoostStartupScreen` 播放，后台停止/恢复时管理播放生命周期，播放结束或播放异常都会结束启动页。
+- 该布局是按用户提供的三张横屏参考图实现的结构化近似，不声称像素级复刻。当前只完成源码/CI 核验，没有实际手机截屏验收。
+
+### 启动视频核验
+
+- 用户原视频备份 SHA-256：`49b5f08215adf3809ec18f5e4d69c01b4a39c7ce8cd1e08418da49e9a8682826`；规格为 878×1920、60fps、约 3.344 秒。
+- APK 内启动视频 SHA-256：`76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981`；同为 878×1920、60fps、约 3.343 秒。它是用户原视频的派生压缩版本，不是与原备份逐字节相同的 MP4 文件；抽帧视觉相似度检查得到 SSIM All=`0.998279`。因此应描述为使用了该视频内容的压缩派生版，不能说成二进制原文件原封不动嵌入。
+
+### 安装包与校验
+
+- Actions artifact：`XZ-Mode-7.3-Landscape-debug-APK`；ID `17447597848`；大小 34,693,832 bytes；有效期至 2027-01-04 14:48 UTC。
+- APK 文件：`XZ-Mode-7.3-Landscape-debug.apk`；大小 32,238,850 bytes；SHA-256：`b278450f28493171bca8cb9726d18beebfcc18deafcc8566aedde0c814fcfc87`。
+- Artifact ZIP SHA-256：`9a1d699a7073b05f7c127a2a09b410d1e5b778c2b5e503211842dc82abae259c`。
+- 本地重新下载 artifact 后，再次校验 APK SHA-256；从 APK 解出的 `res/raw/xz_startup.mp4` SHA-256 与上述视频哈希一致。
+- 修补后完整源码 ZIP SHA-256：`02e077c1d076dc0fd8aeaf7cb0f82b4d8fe1a99eb6899b17d28bfe0996643093`。
+
+### 尚未完成的验收边界
+
+- 目前已完成真实 CI、Kotlin 编译、单元测试、APK 组装、包名/版本核验、APK 内启动视频校验与 artifact 上传。
+- **尚未在用户的 Android 17 实机上安装运行**，也未实测横屏 UI 比例、启动视频播放表现、游戏启动、视频应用无花屏或帧率/温度 A/B 数据。不得声称这些实机项目已经通过。
+- 当前交付物是可安装的 debug APK；不是签名 release APK。
