@@ -166,7 +166,7 @@ def insert_epoch_at_function_open(source, function_marker, statement):
 s=insert_epoch_at_function_open(
     s,
     "private suspend fun restoreEverything(",
-    "gameModeRequestEpoch += 1L\n        activeProfilePackage = null"
+    "gameModeRequestEpoch += 1L"
 )
 s=insert_epoch_at_function_open(
     s,
