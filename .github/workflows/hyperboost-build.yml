@@ -5,6 +5,7 @@ on:
     paths:
       - 'HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip'
       - 'scripts/patch_xz_mode.py'
+      - 'scripts/patch_snapdragon_page.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -81,6 +82,14 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_xz_mode.py "$PROJECT_DIR" "$GITHUB_WORKSPACE/assets/xz-mode-icon.webp"
 
+      - name: Apply Snapdragon 7 Gen 3 performance center and whitelist isolation patch
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_snapdragon_page.py "$PROJECT_DIR"
+
       - name: Package patched source archive
         shell: bash
         env:
@@ -115,6 +124,7 @@ jobs:
             fi
           done
           cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/ui/MainViewModel.kt" _inspection/source/MainViewModel.kt
+          cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/ui/Snapdragon7Gen3PerformancePage.kt" _inspection/source/Snapdragon7Gen3PerformancePage.kt
           cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/MainActivity.kt" _inspection/source/MainActivity.kt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
