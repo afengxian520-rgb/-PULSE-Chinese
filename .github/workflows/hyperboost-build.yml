@@ -302,11 +302,11 @@ jobs:
           base64 --decode assets/xz-landscape-patch.py.gz.b64 | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           cat assets/xz-startup-video.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video.gz.b64"
           base64 --decode "$RUNNER_TEMP/xz-startup-video.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-verified.mp4"
-          printf '%s  %s\\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
           python3 -m py_compile "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           python3 "$RUNNER_TEMP/patch_landscape_game_launcher.py" "$PROJECT_DIR" "$RUNNER_TEMP/xz-startup-verified.mp4"
           test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
-          printf '%s  %s\\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
 
       - name: Package patched source archive
         shell: bash
@@ -385,7 +385,7 @@ jobs:
           echo "$BADGING" | grep -E "versionCode='100074'.*versionName='7.3'"
           unzip -Z1 "$apk" | grep -Fx 'res/raw/xz_startup.mp4'
           unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
-          printf '%s  %s\\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-Landscape-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
