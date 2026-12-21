@@ -24,6 +24,8 @@ on:
       - 'scripts/patch_snapdragon_display_name_fix.py'
       - 'scripts/patch_game_mode_inlock_guard.py'
       - 'scripts/patch_game_mode_callsite_normalize.py'
+      - 'scripts/patch_game_mode_engine_verified.py'
+      - 'scripts/patch_game_only_xz_ui.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -243,6 +245,22 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_game_mode_callsite_normalize.py "$PROJECT_DIR"
+
+      - name: Verify supported package Game Modes and ART eligibility
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_mode_engine_verified.py "$PROJECT_DIR"
+
+      - name: Enforce game-only XZ orchestration and remove global auto-tuning
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_only_xz_ui.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
