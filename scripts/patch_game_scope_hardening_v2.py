@@ -312,6 +312,6 @@ if "private suspend fun applyXzModeBundle(game: GameProfile)" not in vm:
 s=core.read_text(encoding="utf-8")
 if "已启用游戏隔离保护：禁止修改全局刷新率" not in s:
     raise SystemExit("Engine global refresh guard missing")
-if "已启用游戏隔离保护：不再修改系统级触控设置" not in s:
+if "已启用游戏隔离保护：不再写入系统级触控设置" not in s:
     raise SystemExit("Engine touch guard missing")
 print("Strict game-only hardening completed.")
