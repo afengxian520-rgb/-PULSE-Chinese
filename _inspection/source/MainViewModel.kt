@@ -489,55 +489,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun onForegroundChanged(pkg: String) {
-        // Returning to XZ itself is also a game-session exit and must clean up the session.
         if (pkg == context.packageName) {
-            if (activeProfilePackage != null) {
+            val previousGamePackage = activeProfilePackage
+            if (previousGamePackage != null) {
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
                 lastSnapdragonThermalAttemptPackage = null
                 lastSnapdragonThermalAttemptMode = null
                 lastSnapdragonThermalAttemptAtMs = 0L
-                endGameSession()
+                endGameSession(previousGamePackage)
             }
             return
         }
-        val game = _installedGames.value.find { it.packageName == pkg }
-        // A game is eligible only when the user explicitly placed it on the whitelist.
+
+        val game = _installedGames.value.firstOrNull { it.packageName == pkg }
         if (game != null && game.isOptimized) {
             if (activeProfilePackage == pkg) return
-            // Switching straight between games must close the previous package session first.
-            if (activeProfilePackage != null) {
+
+            val previousGamePackage = activeProfilePackage
+            if (previousGamePackage != null) {
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
                 lastSnapdragonThermalAttemptPackage = null
                 lastSnapdragonThermalAttemptMode = null
                 lastSnapdragonThermalAttemptAtMs = 0L
-                endGameSession()
+                endGameSession(previousGamePackage)
             }
+
             activeProfilePackage = pkg
             _userFeedbackMessage.emit("白名单游戏已识别：${game.appName}，正在应用该游戏的独立档案。")
             applyGameProfile(game)
-            // Legacy DND, rotation, keep-awake and background cleanup remain available
-            // as separate user-controlled tools, but are not auto-run by game-only profiles.
-        } else if (activeProfilePackage != null) {
-            val left = activeProfilePackage
-            activeProfilePackage = null
-            lastSnapdragonThermalModePackage = null
-            lastSnapdragonThermalMode = null
+            // Legacy DND, rotation, keep-awake and background cleanup remain separate manual tools.
+        } else {
+            val previousGamePackage = activeProfilePackage
+            if (previousGamePackage != null) {
+                activeProfilePackage = null
+                lastSnapdragonThermalModePackage = null
+                lastSnapdragonThermalMode = null
                 lastSnapdragonThermalAttemptPackage = null
                 lastSnapdragonThermalAttemptMode = null
                 lastSnapdragonThermalAttemptAtMs = 0L
-            if (profileLockedRefresh) {
-                profileLockedRefresh = false
-                if (!_isMasterTurboActive.value && !_isGlobalHighRefreshActive.value) {
-                    performanceEngine.resetRefreshRate()
-                    _selectedRefreshRate.value = telemetryHub.telemetry.value.refreshRateHz
-                    Log.i(TAG, "Left $left; refresh rate restored")
+
+                if (profileLockedRefresh) {
+                    profileLockedRefresh = false
+                    if (!_isMasterTurboActive.value && !_isGlobalHighRefreshActive.value) {
+                        performanceEngine.resetRefreshRate()
+                        _selectedRefreshRate.value = telemetryHub.telemetry.value.refreshRateHz
+                        Log.i(TAG, "Left ${previousGamePackage}; refresh rate restored")
+                    }
                 }
+                endGameSession(previousGamePackage)
             }
-            endGameSession()
         }
     }
 
@@ -735,7 +739,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun friendlyFeatureError(label: String): String =
-        "$label couldn't be enabled. Your phone may not support this feature, or Android may be blocking it. Check the required permission or Shizuku connection, then try again."
+        "$label暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。"
 
     private fun runToggle(
         flow: MutableStateFlow<Boolean>,
@@ -765,7 +769,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 _userFeedbackMessage.emit(action().getOrThrow())
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label error: ${e.message}")
+                _userFeedbackMessage.emit("$label执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -849,7 +853,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 _userFeedbackMessage.emit(performanceEngine.setPackageFrozen(packageName, frozen).getOrThrow())
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Freeze error: ${e.message}")
+                _userFeedbackMessage.emit("冻结应用失败：${e.message}")
             } finally {
                 _isBusy.value = false
                 loadUserApps()
@@ -865,7 +869,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 else performanceEngine.unrestrictApp(packageName)
                 _userFeedbackMessage.emit(result.getOrThrow())
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Background limit error: ${e.message}")
+                _userFeedbackMessage.emit("后台限制设置失败：${e.message}")
             } finally {
                 _isBusy.value = false
                 loadUserApps()
@@ -878,9 +882,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun startAutoTap(config: AutoTapService.Config) {
         when {
             !Settings.canDrawOverlays(context) ->
-                emitMessage("Overlay permission is needed for the auto tap button.")
+                emitMessage("自动点击需要悬浮窗权限，请前往系统设置授权。")
             shizukuStatus.value != ShizukuManager.ShizukuStatus.AUTHORIZED ->
-                emitMessage("Auto tap needs Shizuku. Start it and allow Hyperboost first.")
+                emitMessage("自动点击需要 Shizuku，请先启动 Shizuku 并授权 XZ 模式。")
             else -> runCatching { context.startService(AutoTapService.intentFor(context, config)) }
                 .onFailure { emitMessage("Could not start auto tap: ${it.message}") }
         }
@@ -906,7 +910,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Touch boost error: ${e.message}")
+                _userFeedbackMessage.emit("触控优化失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -925,7 +929,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Animation error: ${e.message}")
+                _userFeedbackMessage.emit("动画设置失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -943,7 +947,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("Wi-Fi boost error: ${e.message}")
+                _userFeedbackMessage.emit("Wi-Fi 优化失败：${e.message}")
                 reconcileEngineState()
             } finally {
                 _isBusy.value = false
@@ -1092,21 +1096,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun compileGameShaders(game: GameProfile) {
         viewModelScope.launch {
             if (!_installedGames.value.any { it.packageName == game.packageName && it.isOptimized }) {
-                _userFeedbackMessage.emit("请先将 ${game.appName} 加入游戏白名单，再执行该游戏的代码编译。")
+                _userFeedbackMessage.emit("请先将${game.appName}加入游戏白名单，再执行应用代码预编译。")
+                return@launch
+            }
+            if (activeProfilePackage == game.packageName || telemetryHub.foregroundPackage.value == game.packageName) {
+                _userFeedbackMessage.emit("请先退出${game.appName}，再执行预编译，避免打断游戏。")
                 return@launch
             }
             _isBusy.value = true
             try {
-                val res = performanceEngine.compileAppSpeedProfile(game.packageName).getOrThrow()
-performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
-
+                val result = performanceEngine.compileAppSpeedProfile(game.packageName).getOrThrow()
                 val updated = _installedGames.value.map {
                     if (it.packageName == game.packageName) it.copy(isCompiled = true)
                     else it
                 }
                 _installedGames.value = updated
                 gamePrefs.edit().putBoolean("compiled/${game.packageName}", true).apply()
-                _userFeedbackMessage.emit("应用代码预编译已完成：${game.appName}.")
+                _userFeedbackMessage.emit("$result 此操作针对该游戏的 ART 应用代码；不保证提高平均帧率。")
             } catch (e: Exception) {
                 _userFeedbackMessage.emit("应用代码预编译失败：${e.message}")
             } finally {
@@ -1171,7 +1177,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
                 context.startActivity(launchIntent)
             } else {
                 viewModelScope.launch {
-                    _userFeedbackMessage.emit("Could not launch ${game.appName}")
+                    _userFeedbackMessage.emit("无法启动${game.appName}。请确认游戏仍已安装。")
                 }
             }
         } catch (e: Exception) {
@@ -1193,7 +1199,13 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         if (activeProfilePackage == packageName) {
             viewModelScope.launch(Dispatchers.IO) {
                 performanceEngine.setAndroidGameMode(packageName, clean)
-                    .onSuccess { emitMessage(game.appName + "已立即切换游戏模式。") }
+                    .onSuccess {
+                        if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+                            lastSnapdragonThermalModePackage = packageName
+                            lastSnapdragonThermalMode = clean
+                        }
+                        emitMessage(game.appName + "已立即切换游戏模式。")
+                    }
                     .onFailure { emitMessage("系统未接受" + game.appName + "的游戏模式请求：" + it.message) }
             }
         } else {
@@ -1245,15 +1257,17 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
             val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                 Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
             } else game.gameMode
-            if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
-                lastSnapdragonThermalModePackage = game.packageName
-                lastSnapdragonThermalMode = requestedGameMode
-            }
             performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode)
-                .onFailure { results += "game mode: ${it.message}" }
+                .onSuccess {
+                    if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+                        lastSnapdragonThermalModePackage = game.packageName
+                        lastSnapdragonThermalMode = requestedGameMode
+                    }
+                }
+                .onFailure { results += "游戏模式：${it.message}" }
             if (results.isNotEmpty()) {
                 Log.w(TAG, "Profile for ${game.packageName} partly applied: $results")
-                _userFeedbackMessage.emit("${game.appName}: ${results.size} tweak(s) unsupported on this device")
+                _userFeedbackMessage.emit("${game.appName}有${results.size}项设置不受此设备支持，其他已执行项目不受影响。")
             }
         }
     }
@@ -1332,7 +1346,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label error: ${e.message}")
+                _userFeedbackMessage.emit("$label执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1350,7 +1364,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label error: ${e.message}")
+                _userFeedbackMessage.emit("$label执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1462,7 +1476,7 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         if (r.isSuccess) {
             guardRestoreHz = null
             _selectedRefreshRate.value = if (hz > 0) hz else telemetryHub.telemetry.value.refreshRateHz
-            _userFeedbackMessage.emit("Stability Guard: temperatures are normal again, refresh rate restored.")
+            _userFeedbackMessage.emit("设备温度已恢复正常，稳定性保护已解除刷新率限制。")
         }
     }
 
@@ -1492,8 +1506,14 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         if ("clean" in wanted) performanceEngine.killBackgroundApps()
     }
 
-    /** Undoes only what the session itself switched on; tweaks you enabled by hand stay as they are. */
-    private suspend fun endGameSession() {
+    /** Restores the previous game's package mode and only this session's own switches. */
+    private suspend fun endGameSession(gamePackage: String? = null) {
+        if (gamePackage != null) {
+            performanceEngine.resetAndroidGameMode(gamePackage).onFailure {
+                Log.w(TAG, "Could not restore Game Mode for $gamePackage: ${it.message}")
+                _userFeedbackMessage.emit("未能将该游戏恢复为标准模式：${it.message}")
+            }
+        }
         for (key in sessionApplied.toList()) {
             when (key) {
                 "dnd" -> performanceEngine.setGameDnd(false).onSuccess { _isGameDndActive.value = false }

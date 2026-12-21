@@ -71,9 +71,9 @@ fun Snapdragon7Gen3PerformancePage(
         else -> "系统默认"
     }
     val frameSourceLabel = when {
-        frameSourceLabel.contains("surface", ignoreCase = true) -> "系统帧统计"
-        frameSourceLabel.contains("gfx", ignoreCase = true) -> "图形统计"
-        frameSourceLabel.contains("none", ignoreCase = true) || telemetry.frameSource == "n/a" -> "暂无帧数据"
+        telemetry.frameSource.contains("surface", ignoreCase = true) -> "系统帧统计"
+        telemetry.frameSource.contains("gfx", ignoreCase = true) -> "图形统计"
+        telemetry.frameSource.contains("none", ignoreCase = true) || telemetry.frameSource == "n/a" -> "暂无帧数据"
         else -> "系统采样"
     }
     val whitelisted = games.count { it.isOptimized }
@@ -176,7 +176,7 @@ fun Snapdragon7Gen3PerformancePage(
                             Text("为 ${game.appName} 设为性能模式")
                         }
                         OutlinedButton(onClick = { onCompileAppProfile(game) }, modifier = Modifier.fillMaxWidth(), enabled = isSupported && !isBusy) {
-                            Text(if (game.isCompiled) "重新预预编译 ${game.appName} 应用代码" else "预预编译 ${game.appName} 应用代码（AOT）")
+                            Text(if (game.isCompiled) "重新预编译 ${game.appName} 应用代码" else "预编译 ${game.appName} 应用代码（ART）")
                         }
                     }
                 }
