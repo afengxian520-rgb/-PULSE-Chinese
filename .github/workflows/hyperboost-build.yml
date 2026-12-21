@@ -13,6 +13,7 @@ on:
       - 'scripts/patch_snapdragon_logic_audit.py'
       - 'scripts/patch_chinese_interface.py'
       - 'scripts/patch_snapdragon_thermal_retry.py'
+      - 'scripts/patch_art_compile_verify.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -144,6 +145,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_snapdragon_thermal_retry.py "$PROJECT_DIR"
+
+      - name: Verify package-scoped ART compilation result
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_art_compile_verify.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
