@@ -253,6 +253,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /** Package whose profile is currently applied (so a profile is applied once per session, not per event). */
     @Volatile private var activeProfilePackage: String? = null
+    @Volatile private var gameModeRequestEpoch: Long = 0L
     private var profileLockedRefresh = false
     private var lastSnapdragonThermalModePackage: String? = null
     private var lastSnapdragonThermalMode: String? = null
@@ -469,7 +470,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (activeProfilePackage != packageName || !_isSnapdragonProfileActive.value ||
                 !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
             ) return@launch
-            performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
+            val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
                 activeProfilePackage == packageName &&
                     _isSnapdragonProfileActive.value &&
                     telemetryHub.foregroundPackage.value == packageName &&
@@ -498,6 +501,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun onForegroundChanged(pkg: String) {
+        if (pkg != activeProfilePackage) gameModeRequestEpoch += 1L
+
         if (pkg == context.packageName) {
             val previousGamePackage = activeProfilePackage
             if (previousGamePackage != null) {
@@ -585,7 +590,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val mode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
             Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
         } else game.gameMode
-        performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
+        val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
             telemetryHub.foregroundPackage.value == game.packageName &&
                 _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
         }).onSuccess { _userFeedbackMessage.emit("${game.appName}：已请求该游戏专属 $mode 模式，未修改其他应用或全局图形设置。") }
@@ -612,7 +619,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (game != null) {
                 val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
-                performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
+                val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
                     _isSnapdragonProfileActive.value &&
                         telemetryHub.foregroundPackage.value == game.packageName &&
                         _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
@@ -634,7 +643,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 lastSnapdragonThermalAttemptAtMs = 0L
         val active = _installedGames.value.firstOrNull { it.packageName == activeProfilePackage }
         if (active != null) {
-            performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, shouldApply = {
+            val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
                 activeProfilePackage == active.packageName &&
                     telemetryHub.foregroundPackage.value == active.packageName &&
                     _installedGames.value.any { it.packageName == active.packageName && it.isOptimized }
@@ -713,6 +724,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private suspend fun restoreEverything(restoreGlobalHighRefresh: Boolean = false) {
+        gameModeRequestEpoch += 1L
+        activeProfilePackage = null
+
         modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
         sessionApplied.clear()
         guardRestoreHz = null
@@ -1214,6 +1228,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             list.map { if (it.packageName == packageName) it.copy(gameMode = clean) else it }
         }
         gamePrefs.edit().putString("mode/$packageName", clean).apply()
+        gameModeRequestEpoch += 1L
         if (!game.isOptimized) {
             emitMessage("已保存" + game.appName + "的模式偏好；加入白名单后才会应用。")
             return
@@ -1223,7 +1238,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (activeProfilePackage != packageName ||
                     !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
                 ) return@launch
-                performanceEngine.setAndroidGameMode(packageName, clean, shouldApply = {
+                val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(packageName, clean, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
                     activeProfilePackage == packageName &&
                         telemetryHub.foregroundPackage.value == packageName &&
                         _installedGames.value.any { it.packageName == packageName && it.isOptimized }
@@ -1252,6 +1269,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (!updated.isOptimized) {
                 val wasActive = activeProfilePackage == updated.packageName
                 if (wasActive) {
+                    gameModeRequestEpoch += 1L
                     activeProfilePackage = null
                     lastSnapdragonThermalModePackage = null
                     lastSnapdragonThermalMode = null
@@ -1285,7 +1303,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                 Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
             } else game.gameMode
-            performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, shouldApply = {
+            val requestEpoch = gameModeRequestEpoch
+performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, shouldApply = {
+                    requestEpoch == gameModeRequestEpoch &&
                 activeProfilePackage == game.packageName &&
                     telemetryHub.foregroundPackage.value == game.packageName &&
                     _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
