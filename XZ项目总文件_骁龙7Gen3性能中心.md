@@ -731,3 +731,15 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - 本地 Gradle 构建再次尝试，仍在下载 Gradle 9.3.1 时因 `UnknownHostException: services.gradle.org` 失败；未进入 Kotlin 编译，单元测试和 APK 组装均未完成。
 - **重要：横屏脚本和视频资源本轮仍未正式提交到 GitHub 工作分支；当前没有新的横屏 Actions run，也没有横屏 APK。** 本节只记录复核，不代表 CI 已通过。
 - 用户已获得本地更新交接包，包含源码 ZIP、补丁脚本、原视频、派生视频、校验清单和 CI 接入步骤。
+
+
+## 12.11 横屏 CI 接入尝试及真实失败记录（2026-12-21）
+
+- 已从历史 Run #94 artifact 下载并提取 `XZ-Mode-7.3-patched-source.zip`，以该成功构建产物作为测试基线。
+- 在该 7.3 源码基线上执行 `patch_landscape_game_launcher.py` 两次均成功；两次都校验了嵌入源码资源 `app/src/main/res/raw/xz_startup.mp4` 的 SHA-256 为 `76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981`。
+- 为接入横屏构建，工作分支 workflow 新增了启动视频解码、补丁应用、APK 身份核验、APK 内视频 SHA 核验等步骤；当前这些步骤需要仓库资产文件：`assets/xz-landscape-patch.py.gz.b64` 和 `assets/xz-startup-video.gz.b64.part00` 至 `part13`。
+- 新增 workflow 的 Run #95：ID `50817955075`，结果 `failure`。日志确认原 7.3 的所有补丁阶段（包括 isolation tests）均成功；在第 31 步横屏资产恢复阶段失败，直接原因是仓库没有 `assets/xz-landscape-patch.py.gz.b64`，因此随后的视频重建、横屏 patch、源码打包、Kotlin 编译、单元测试和 APK 打包全部跳过。
+- 该 Run #95 **不是 Kotlin 编译错误，也不是横屏代码编译失败**；它没有进入 Kotlin 编译阶段。
+- 横屏 patch 脚本和视频派生资源仍在本地交付包中；本轮未成功把全部视频分片纳入 Git 树。不要把当前工作分支视为横屏 CI 已通过。
+- 真实待办：把 script gzip/base64 资产和完整、顺序正确的 video gzip/base64 分片写入横屏工作分支；提交后验证视频解码后的 SHA-256 必须为 `76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981`，再以 CI 编译、测试、APK 内视频 SHA、APK 身份和 artifact 上传全部通过作为交付条件。
+- 当前仍无横屏新版 APK、无手机实测结果；历史 Run #94 APK 仍是横屏改造前基线，不可交付为本轮成品。
