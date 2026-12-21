@@ -725,7 +725,6 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
 
     private suspend fun restoreEverything(restoreGlobalHighRefresh: Boolean = false) {
         gameModeRequestEpoch += 1L
-        activeProfilePackage = null
 
         modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
         sessionApplied.clear()
