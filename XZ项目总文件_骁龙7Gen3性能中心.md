@@ -499,3 +499,223 @@
 - 在目标手机安装本次 7.3 APK 后，先验证桌面和视频应用场景没有系统级干预，再对白名单游戏做相同场景的前后性能记录。
 - 记录平均 FPS、1% Low、P95/P99 帧时间、卡顿率、系统热状态、CPU/GPU/电池温度、功耗与游戏模式；任何无法明确归属到白名单游戏的帧数据都标为“暂无”，不得混用视频播放器数据。
 - 后续只续写本文件，不另建分散项目报告。
+
+## 16. 2026-12-21：横屏游戏空间与用户启动视频改造——当前交接总记录
+
+> 本节为横屏改造项目当前唯一有效状态。若本节与更早章节中的旧状态冲突，以本节为准。**当前尚未生成包含横屏界面和用户启动视频的新 APK。**
+
+### 16.1 用户最终要求（不得偏离）
+
+1. 应用整体以横屏为主，界面参考用户提供的三张横屏截图，不是简单旋转原竖屏页面。
+2. 横屏主页参考游戏启动器：顶部游戏图标横列、搜索框和头像；中间半透明磨砂玻璃风格功能卡片；下方当前游戏展示区与醒目的“启动游戏”按钮。
+3. 功能页参考第一张截图：左侧固定纵向导航，右侧宽屏功能内容。原性能、监控、工具、游戏管理、骁龙 7 Gen 3 功能仍须可进入。
+4. 启动动画必须使用用户上传的原视频 1000024630.mp4，不能换成其他动画或旧 Logo 脉冲动画。播放完毕或播放异常时进入横屏主页。
+5. 游戏按钮必须连接真实游戏启动逻辑；不可只做静态样板。原 7.3 游戏白名单隔离、Game Mode 与 ART 逻辑不得为了外观改造而重写。
+6. 界面文案尽可能简体中文，技术协议名、系统 API 名称可保留。
+
+### 16.2 当前仓库与分支的真实状态（已重新查询）
+
+- 仓库：afengxian520-rgb/-PULSE-Chinese
+- 地址：https://github.com/afengxian520-rgb/-PULSE-Chinese
+- 默认分支：main
+- 已核验 main HEAD：978275aeb8cc1df92415653a7c52341cd7b2b08f
+- 主构建工作流：.github/workflows/hyperboost-build.yml
+- 主构建流程不是直接编辑仓库内导出的 Kotlin 文件，而是先提取根目录的 HyperBoost-Engine-Pro-1.8.4-XZ-Global120Hz-Source (1).zip，再按顺序运行 scripts/patch_*.py，最后执行 Gradle 测试与 APK 构建。
+- 已创建工作分支：xz-landscape-startup-7-3。截至最后一次核验，该分支仍指向 main 原提交 978275aeb8cc1df92415653a7c52341cd7b2b08f，没有新的横屏代码提交。
+- 该分支 Actions 查询结果为 0 次新运行。分支存在不代表代码已提交，更不代表 CI 已启动。
+- main 上 Run #94（50800215813）是原版 7.3 竖屏基线构建成功记录；它没有包含本节横屏界面和启动视频，不能作为横屏版构建成功证据。
+- 不要把之前尝试创建、但未纳入 tree/commit/ref 的 Git blob SHA 当成已提交文件。
+
+### 16.3 本地已存在的横屏工程与交付文件
+
+以下路径是在当前执行环境实际检查过的文件，不等于已上传到 GitHub：
+
+| 文件 | 路径 | SHA-256 / 说明 |
+|---|---|---|
+| 横屏工程源码包 | /mnt/data/XZ-Mode-7.3-Landscape-Source.zip | e16187dfce771ab3437fefe200c2d18e489de72f0ce2280ecfe0329423dbd61e |
+| 独立横屏补丁脚本 | /mnt/data/patch_landscape_game_launcher.py | f8973b9bcec6d31234255ab2d76cf79d19b7ba8f8734b832d9f9d06df310bc03 |
+| 横屏工程目录 | /mnt/data/xz73-landscape/ | 完整 Android 工程工作副本 |
+| 用户原视频 | /mnt/data/1000024630.mp4 | 49b5f08215adf3809ec18f5e4d69c01b4a39c7ce8cd1e08418da49e9a8682826 |
+| 压缩派生视频 | /mnt/data/xz-startup-verified.mp4 | 76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981 |
+| APK 内资源目标 | app/src/main/res/raw/xz_startup.mp4 | 工程副本中已存在；SHA-256 为 76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981 |
+
+注意：XZ-Mode-7.3-Landscape-Source.zip 是横屏 Android 源工程副本，不是 APK。独立补丁脚本另存于 /mnt/data/patch_landscape_game_launcher.py。交接打包时须把该脚本另行放入交付包，不要假设它已包含在源码 ZIP 中。
+
+### 16.4 用户视频核验结果
+
+- 原始文件：1000024630.mp4
+- 原始 SHA-256：49b5f08215adf3809ec18f5e4d69c01b4a39c7ce8cd1e08418da49e9a8682826
+- 原始媒体参数：H.264，878×1920，60 fps；AAC 44.1 kHz 双声道；时长 3.343673 秒；638,152 bytes。
+- 当前选用派生版：xz-startup-verified.mp4
+- 派生视频 SHA-256：76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981
+- 派生媒体参数：H.264，878×1920，60 fps；AAC 44.1 kHz 双声道；时长 3.342993 秒；92,382 bytes。
+- 原片与派生片逐帧 SSIM：All = 0.998279。派生版没有降低分辨率、帧率或音轨声道数；体积约减少 85.5%。
+- 应用资源 SHA 必须匹配派生版哈希 76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981。不可用 438×960、30fps、单声道的低规格文件替代。
+- 最终资源必须以 res/raw/xz_startup.mp4 进入 APK，并在构建后从 APK ZIP 内抽取再次核验；只检查工程目录不够。
+
+### 16.5 已修改到本地工程副本的内容
+
+**启动视频（MainActivity.kt）**
+- 使用 Android VideoView 和 Compose AndroidView 播放本地 R.raw.xz_startup。
+- 播放完成或播放错误后，通过回调进入 Dashboard。
+- Lifecycle 监听：ON_STOP 时暂停正在播放的视频；回到 ON_START 时恢复播放；启动页释放时调用 stopPlayback() 并清理播放器状态。
+- 视频按 878:1920 比例完整显示，不强制拉伸为横屏。
+- 上述代码已在本地工程副本，尚未经过 Kotlin 编译器验证。必须重点实测后台恢复、音频、完成/错误回调只触发一次。
+
+**横屏界面（DashboardScreen.kt）**
+- 新增左侧 LandscapeDashNavigationRail。
+- 新增 LandscapeGameLauncherScreen：顶部游戏图标横列、搜索、头像；功能卡片；选中游戏展示卡与启动按钮。
+- 搜索结果变化时重新确认当前可见的启动目标，避免搜索隐藏的游戏仍被启动。
+- 无匹配游戏时，主操作区回退为“管理游戏”，仍可进入游戏管理。
+- 五个原有功能页仍连接原有 DashTab / ViewModel：性能、监控、工具、游戏、骁龙 7 Gen 3。
+- 游戏启动回调仍调用 viewModel.launchGame(game)，不是伪启动。
+- 左侧导航进入所选功能页，游戏空间主页入口保留。
+
+**Manifest 与版本**
+- MainActivity 配置 android:screenOrientation="landscape"。
+- versionName 仍为 7.3；最低 versionCode 从 100073 提高到 100074。
+- 原 applicationId "com.aistudio.hyperboost.mkvxyz" 应保持不变。
+- 方向锁定会使整个 Activity（包括原功能页）横屏显示；仍须在目标手机检查状态栏/导航栏占位、横屏高度、输入法和弹窗。
+
+### 16.6 最近修正与静态检查结果
+
+- 已修正搜索状态与选中游戏不同步的问题：启动按钮只能使用当前可见搜索结果。
+- 已修正搜索无匹配时的交互：主操作区可进入游戏管理。
+- 已加入视频前后台暂停/恢复，以及启动页退出后的播放器释放。
+- 补丁脚本通过 Python py_compile 语法检查。
+- 本地静态核对项目包括：横屏配置、视频资源引用、生命周期回调、播放器释放、主页标记、五个 Tab 入口、游戏搜索过滤与原 ViewModel 启动回调。
+- 媒体参数、SHA-256、工程 ZIP 资源目录核对完成。
+- **尚未完成 Kotlin 编译、Gradle 单元测试、APK 组装、APK 内资源抽取核验、设备实测。** 静态字符串检查不能替代这些验证。
+
+### 16.7 本地构建失败原因（已复现）
+
+在 /mnt/data/xz73-landscape 执行：
+
+~~~bash
+./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
+~~~
+
+Gradle Wrapper 配置使用 gradle-9.3.1-bin.zip。当前环境没有该 Gradle 分发包，尝试下载时返回：
+
+~~~text
+java.net.UnknownHostException: services.gradle.org
+~~~
+
+因此本地构建没有进入 Kotlin 编译任务。这不是 Kotlin 编译失败，也不是编译成功；准确状态是构建工具下载被网络阻断。应改用 GitHub Actions Runner，或在可联网且 Android SDK/JDK 完整的环境构建。
+
+### 16.8 下一位接手者必须执行的 GitHub 集成步骤
+
+#### 第一步：正确基线与分支
+
+- 从 main 的 978275aeb8cc1df92415653a7c52341cd7b2b08f 开始。
+- 可以复用 xz-landscape-startup-7-3，但先检查它是否仍与 main 相同；如已有他人提交，先比较，不可覆盖。
+- 不要将横屏工程 ZIP 直接覆盖原始 Source ZIP。当前 CI 采用“原始 Source ZIP + 有顺序的 patch scripts”，应把本轮改造纳入同一流水线，保留游戏隔离补丁。
+
+#### 第二步：把必要文件提交到工作分支
+
+需进入仓库：
+1. scripts/patch_landscape_game_launcher.py（使用记录 SHA 对应的本地文件）。
+2. assets/xz_startup.mp4（从 /mnt/data/xz-startup-verified.mp4 复制；SHA 必须匹配 76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981）。
+3. 更新后的本总文件 XZ项目总文件_骁龙7Gen3性能中心.md。
+4. 更新后的 .github/workflows/hyperboost-build.yml。
+
+上传视频是二进制文件。使用 GitHub Git Data API 时，应通过 create_blob 的 encoding="base64" 提交完整文件 Base64 字符串；不能把二进制作为 UTF-8 文本。随后用 create_tree（mode=100644、type=blob）加入工作树，create_commit，并 update_ref 到工作分支。提交后必须重新 fetch tree/文件，确认资产路径和哈希实际存在。若 API 单次内容大小受限，可将 Base64 切成多个文本片段文件，在 CI 拼接后解码；拼接后先验证哈希，再运行补丁脚本。
+
+#### 第三步：扩展构建工作流
+
+在现有 .github/workflows/hyperboost-build.yml 的 push paths 中增加：
+- scripts/patch_landscape_game_launcher.py
+- assets/xz_startup.mp4
+
+在原有 7.3 逻辑、安全补丁和隔离测试补丁执行完成后、源码 ZIP 打包之前，加入以下步骤：
+
+~~~yaml
+      - name: Apply landscape game launcher and uploaded startup video
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 -m py_compile scripts/patch_landscape_game_launcher.py
+          python3 scripts/patch_landscape_game_launcher.py "$PROJECT_DIR" "$GITHUB_WORKSPACE/assets/xz_startup.mp4"
+          test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
+          echo "Landscape launcher and startup video installed."
+~~~
+
+执行补丁之后再打包 patched source ZIP、导出 _inspection/source、运行单元测试和 APK 编译。现有源码导出步骤复制整个 app/src/main/res 资源目录，须确认最终导出包含 res/raw/xz_startup.mp4。
+
+#### 第四步：构建后强制校验 APK 内视频
+
+在 APK 校验步骤中增加：
+
+~~~bash
+set -euo pipefail
+unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
+printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
+~~~
+
+如果 APK ZIP 内路径不同，先检查 APK 实际 entry，再修正校验路径；不能取消哈希校验。建议 artifact 命名 XZ-Mode-7.3-Landscape-debug-APK，以免与之前竖屏基线混淆。
+
+#### 第五步：CI 验收门槛
+
+以下必须全部成功，才可宣布新版 APK 构建完成：
+1. 所有 Python patch 阶段成功。
+2. 视频资产哈希验证成功。
+3. testDebugUnitTest 全部通过。
+4. compileDebugKotlin 成功。
+5. assembleDebug 成功。
+6. APK 内 res/raw/xz_startup.mp4 抽取后 SHA 与预期相同。
+7. APK SHA-256 成功生成并复核。
+8. installable APK artifact 上传成功。
+9. 检查 applicationId 不变、versionName=7.3、versionCode 至少 100074。若只检查 CI 源码，必须明确标注；最好从 APK 二进制读取。
+
+Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功，均不可当作 APK 完成。
+
+### 16.9 新 APK 设备验收清单（目标设备 Android 17）
+
+**启动视频**
+- 首次启动确实播放用户视频，不再播放旧脉冲 Logo 动画。
+- 视频完整显示，无横向拉伸、裁切、黑屏或解码错误。
+- 检查声音；若用户希望静音，应另行按明确要求处理，不擅自删除音轨。
+- 视频播放期间切到后台，声音应暂停；返回后继续播放。
+- 视频播完只进入一次首页；若解码失败也能进入首页，不会卡在启动页。
+- 当前代码在 Activity 新建且 savedInstanceState 为空时播放；第二次冷启动是否都播放，需要实机确认。
+
+**横屏主页与导航**
+- 应用进入横屏，无竖屏内容残留。
+- 顶部图标横列、搜索、头像、磨砂卡片和当前游戏展示区无溢出。
+- 检查无游戏、无搜索结果、一款游戏、多款游戏、长应用名等状态。
+- 点击图标后主展示区切换；搜索变化后不能启动隐藏游戏。
+- 游戏设置、游戏加速、监控工具、骁龙性能中心和左侧导航均进入真实功能页。
+- 返回游戏空间后选择状态合理。
+- 检查键盘弹出、系统栏、横屏安全区、弹窗和广告 Banner，不得挡住启动按钮或导航。
+
+**原有功能与隔离**
+- 游戏启动仍调用原 viewModel.launchGame(game)。
+- 新游戏默认不会自动加入白名单；普通启动不会意外授予游戏加速。
+- 只有当前前台白名单游戏可触发原 Game Mode / ART 逻辑。
+- 离开游戏、切换游戏、移除白名单后验证恢复。
+- 打开视频播放器、切回桌面、切普通应用，检查无花屏、绿屏、闪屏或跨应用设置变化。
+- 只有能归属到前台白名单游戏的帧数据才显示游戏 FPS，不得用视频播放器帧率冒充。
+
+### 16.10 当前交接者必须遵守的规则
+
+- 不能把“本地源码补丁完成”说成“APK 已完成”。
+- 不能把“Gradle 下载被网络阻断”说成 Kotlin 编译错误。
+- 不得删除或降低单元测试门槛追求快速出 APK。
+- 不得覆盖或删除原始 Source ZIP、游戏隔离补丁、恢复路径和 7.3 安全测试。
+- 不得用 438×960 / 30fps / 单声道的低规格视频替代当前已核验的 878×1920 / 60fps / AAC 双声道派生文件。
+- 本轮只改 UI、Activity 显示方向、启动媒体播放和构建资源；不能新增系统级性能写入。
+- 用户要求单一总交接文件；后续 CI 状态、失败日志、修复记录和实机数据均追加到本文件。
+
+### 16.11 当前完成度结论
+
+- 本地工程副本：**已集成横屏界面、启动视频、前后台播放器生命周期和搜索选择修复。**
+- 静态核验：**已完成部分；Python 补丁语法通过，视频媒体与文件哈希通过。**
+- GitHub 源码提交：**未完成；工作分支目前未包含横屏代码。**
+- GitHub Actions：**横屏分支尚无新 run。**
+- Kotlin 编译 / 单元测试 / APK：**未完成。**
+- Android 17 实机验收：**未完成。**
+- 之前 Run #94 的竖屏 7.3 APK 不是本次横屏成品。
+
+**下一项明确任务：将独立补丁脚本与正确的视频派生资源提交到 xz-landscape-startup-7-3，接入现有 build workflow，然后等待真实 CI 的测试、编译、APK 内视频哈希与 artifact 上传全部通过。**
