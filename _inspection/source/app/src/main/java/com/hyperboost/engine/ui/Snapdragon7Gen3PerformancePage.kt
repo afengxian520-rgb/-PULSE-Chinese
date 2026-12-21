@@ -83,6 +83,11 @@ fun Snapdragon7Gen3PerformancePage(
         telemetry.frameSource.contains("none", ignoreCase = true) || telemetry.frameSource == "n/a" -> "暂无帧数据"
         else -> "系统采样"
     }
+    val displayChipsetName = when (chipsetName) {
+        "Qualcomm Snapdragon 7 Gen 3" -> "高通骁龙 7 Gen 3"
+        "SoC 未知" -> "芯片型号未知"
+        else -> chipsetName
+    }
     val whitelisted = games.count { it.isOptimized }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         Card(

@@ -63,7 +63,7 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text("温控保护", fontWeight = FontWeight.Bold)
                     Text(
-                        "Managed by device firmware. XZ mode never overrides temperature limits.",
+                        "温度管理由设备固件负责。XZ 模式不会覆写温控上限。",
                         fontSize = 11.sp,
                         color = TextMuted
                     )
@@ -86,8 +86,8 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
             )
             ActionTile(
                 modifier = Modifier.weight(1f),
-                title = if (isAutoTapRunning) "Stop Auto Tap" else "自动点击",
-                subtitle = if (isAutoTapRunning) "Running. Tap ■ to stop" else "Floating tap or swipe",
+                title = if (isAutoTapRunning) "停止自动点击" else "自动点击",
+                subtitle = if (isAutoTapRunning) "正在运行，点击 ■ 停止" else "悬浮点击或滑动操作",
                 icon = Icons.Default.TouchApp,
                 tint = Color(0xFF00E676),
                 onClick = {
@@ -220,15 +220,15 @@ private fun AutoTapDialog(
                 OutlinedTextField(
                     value = intervalMs,
                     onValueChange = { intervalMs = digits(it) },
-                    label = { Text("Interval (ms, min ${AutoTapService.MIN_INTERVAL_MS})") },
+                    label = { Text("点击间隔（毫秒，最小 ${AutoTapService.MIN_INTERVAL_MS})") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 Text(
-                    "Find exact coordinates with Developer options → Pointer location. " +
-                        "Automated input can get accounts banned in some games. " +
-                        "It stops by itself after ${AutoTapService.MAX_RUN_MS / 60_000} minutes.",
+                    "请通过开发者选项中的“指针位置”查看精确坐标。 " +
+                        "部分游戏可能将自动化操作判定为违规，并对账号采取限制措施。 " +
+                        "功能会在 ${AutoTapService.MAX_RUN_MS / 60_000} 分钟后自动停止。",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     fontSize = 11.sp
@@ -267,12 +267,12 @@ private fun FreezeAppsDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Freeze apps") },
+        title = { Text("冻结应用") },
         text = {
             Column {
                 Text(
-                    "Freeze stops an app until you unfreeze it. Background limit can delay its notifications and sync. " +
-                        "Only user-installed apps are listed; Restore returns changed policies.",
+                    "冻结会让应用停止运行，直到你手动解冻。限制后台活动可能延迟通知和数据同步。 " +
+                        "这里只列出用户安装的应用；恢复操作会还原已修改的后台策略。",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     fontSize = 11.sp

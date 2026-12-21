@@ -122,16 +122,16 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
             title = "系统字体大小",
             description = "调整整个系统的文字缩放比例；较小可显示更多内容，较大更易阅读。",
             icon = Icons.Default.FormatSize,
-            options = listOf("Default", "0.85×", "1.15×", "1.3×"),
+            options = listOf("系统默认", "0.85×", "1.15×", "1.3×"),
             selected = levels["font"] ?: 0,
             onSelect = { viewModel.setFontLevel(it) }
         )
 
-        GroupLabel("STABILITY & AUTOMATION")
+        GroupLabel("稳定性与自动化")
         EasyToggleCard(
             title = "稳定性保护",
-            description = "Caps to 60 Hz when hot (CPU 55°C / GPU 58°C / battery 42°C) or under 15% battery, " +
-                "then restores it. Clears background apps mid-game if free RAM drops below 10%",
+            description = "温度偏高（处理器 55°C / 图形处理器 58°C / 电池 42°C）或电量低于 15% 时，将刷新率限制为 60Hz，状态恢复后自动解除；游戏期间可用内存低于 10% 时会清理缓存后台应用。 " +
+                "",
             icon = Icons.Default.Shield,
             isActive = guardOn,
             onToggle = { viewModel.toggleStabilityGuard() },
@@ -218,10 +218,10 @@ private fun ChoiceCard(
 @Composable
 private fun SessionCard(selected: Set<String>, onToggle: (String) -> Unit) {
     val options = listOf(
-        "dnd" to "Do Not Disturb",
-        "clean" to "Clean RAM",
-        "stayawake" to "Stay awake",
-        "landscape" to "Landscape lock"
+        "dnd" to "勿扰模式",
+        "clean" to "清理运行内存",
+        "stayawake" to "保持屏幕常亮",
+        "landscape" to "横屏锁定"
     )
     HbCard(contentPadding = PaddingValues(16.dp)) {
         Row(
@@ -235,12 +235,12 @@ private fun SessionCard(selected: Set<String>, onToggle: (String) -> Unit) {
             )
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Game Session Automation",
+                    text = "游戏会话自动化",
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                     color = TextPrimary
                 )
                 Text(
-                    text = "Runs when a game with Optimize on comes to the front, and undoes only what it switched on when you leave",
+                    text = "已启用优化的游戏进入前台时执行；离开游戏时，只恢复本次会话自行开启的设置。",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextMuted,
                     fontSize = 11.sp

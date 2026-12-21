@@ -176,7 +176,7 @@ fun DashboardScreen(
                     ) {
                         Image(
                             painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
-                            contentDescription = "HyperBoost icon",
+                            contentDescription = "XZ 模式图标",
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(12.dp))
@@ -206,7 +206,7 @@ fun DashboardScreen(
                 },
                 actions = {
                     StatChip(
-                        label = if (shizukuAuthorized) "SHIZUKU" else "NO ADB",
+                        label = if (shizukuAuthorized) "已连接" else "未连接 ADB",
                         color = if (shizukuAuthorized) NeonGreen else DangerRed
                     )
                     IconButton(
@@ -361,7 +361,7 @@ fun DashboardScreen(
                     item(key = "ad_tile") {
                         ActionTile(
                             modifier = Modifier.fillMaxWidth(),
-                            title = if (isAdFree) "Ads are off for now" else "Go ad-free for 1 hour",
+                            title = if (isAdFree) "暂时已隐藏广告" else "观看视频暂时隐藏广告 1 小时",
                             subtitle = if (isAdFree) "感谢你支持 HyperBoost！" else "观看一段短视频，可暂时隐藏广告。",
                             icon = Icons.Default.Favorite,
                             tint = NeonGreen,
@@ -455,8 +455,8 @@ fun DashboardScreen(
                 if (sent) showFeedbackDialog = false
                 adScope.launch {
                     snackbarHostState.showSnackbar(
-                        if (sent) "Thanks, your feedback was sent."
-                        else "Feedback was not sent. You can still send it from GitHub."
+                        if (sent) "感谢反馈，内容已成功发送。"
+                        else "反馈发送失败，你仍可通过 GitHub 提交。"
                     )
                 }
             }
@@ -492,19 +492,19 @@ private fun FeedbackDialog(
                 Intent(Intent.ACTION_VIEW, android.net.Uri.parse(onGitHubFallback(category, message.trim())))
             )
             onDismiss()
-        }.onFailure { error = "Couldn't open the browser. The repository is github.com/A-124/hyperboost-engine-pro." }
+        }.onFailure { error = "无法打开浏览器。项目地址为 github.com/A-124/hyperboost-engine-pro。" }
     }
 
     AlertDialog(
         onDismissRequest = { if (!submitting) onDismiss() },
-        title = { Text("Send feedback") },
+        title = { Text("提交反馈") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "Tell us what you think. Your message includes the app version, Android version, and device model, but no account or contact details.",
+                    "欢迎告诉我们你的意见。反馈会包含应用版本、安卓版本和设备型号，不会包含账号或联系方式。",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -539,7 +539,7 @@ private fun FeedbackDialog(
                     Column(modifier = Modifier.weight(1f)) {
                         Text("分享设备兼容性信息", style = MaterialTheme.typography.bodyMedium)
                         Text(
-                            "Anonymous. Records which settings your device accepts or rejects — never values, app names or messages.",
+                            "匿名记录设备接受或拒绝了哪些设置，不记录设置值、应用名称或消息内容。",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -570,7 +570,7 @@ private fun FeedbackDialog(
                         } else {
                             // Surface the actual reason instead of blaming the connection.
                             error = result.exceptionOrNull()?.message?.take(200)
-                                ?: "Feedback could not be sent."
+                                ?: "反馈发送失败。"
                             onResult(false)
                         }
                     }
@@ -599,7 +599,7 @@ fun XzModeHeroCard(
     val targetProgress = (shownCount.toFloat() / safeTotal).coerceIn(0f, 1f)
     val progress by animateFloatAsState(targetValue = targetProgress, label = "xz_mode_progress")
     val statusLabel = when {
-        isBusy -> "WORKING"
+        isBusy -> "执行中"
         isActive && shownCount >= safeTotal -> "ENGAGED"
         isActive -> "PARTIAL"
         else -> "STANDBY"
@@ -639,9 +639,9 @@ fun XzModeHeroCard(
                     if (isActive || isBusy) {
                         StatChip(
                             label = when {
-                                isBusy -> "WORKING"
-                                shownCount >= safeTotal -> "ACTIVE"
-                                else -> "PARTIAL"
+                                isBusy -> "执行中"
+                                shownCount >= safeTotal -> "已启用"
+                                else -> "部分启用"
                             },
                             color = if (isBusy) NeonCyan else if (shownCount >= safeTotal) NeonGreen else ElectricOrange
                         )
@@ -666,14 +666,14 @@ fun XzModeHeroCard(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             StatTile(
-                label = "Modules",
+                label = "模块",
                 value = "$shownCount/$totalCount",
                 valueColor = NeonCyan,
                 modifier = Modifier.weight(1f)
             )
             StatTile(
-                label = "Status",
-                value = statusLabel,
+                label = "状态",
+                value = when (statusLabel) { "ENGAGED" -> "已启动"; "WORKING" -> "执行中"; "PARTIAL" -> "部分启用"; else -> "未启用" },
                 valueColor = when (statusLabel) {
                     "ENGAGED" -> NeonGreen
                     "WORKING" -> NeonCyan
@@ -745,7 +745,7 @@ private fun Snapdragon7Gen3ProfileCard(
                     fontSize = 11.sp
                 )
             }
-            if (isActive) StatChip(label = "ACTIVE", color = NeonGreen)
+            if (isActive) StatChip(label = "已启用", color = NeonGreen)
         }
         Text(
             text = if (isSupported) {
@@ -811,18 +811,18 @@ fun EasyEnableOptimizationSection(
         // 1. Touch Prediction Card
         EasyToggleCard(
             title = "触控响应优化（系统级）",
-            description = "Enables the supported Android touch-prediction setting; unverified debounce and long-press overrides are intentionally left untouched.",
+            description = "启用设备支持的安卓触控预测设置；不会修改未经验证的触控防抖和长按参数。",
             icon = Icons.Default.TouchApp,
             isActive = isTouchBoostActive,
             onToggle = onToggleTouch,
             tag = "toggle_touch_boost",
-            status = if (isTouchBoostActive) "Verified on this device" else null
+            status = if (isTouchBoostActive) "此设备已验证" else null
         )
 
         // 2. Zero Window Animations Card
         EasyToggleCard(
             title = "关闭窗口动画（0 倍）",
-            description = "Eliminates UI transition latency for instantaneous app & game response",
+            description = "关闭窗口动画，减少界面切换动画带来的等待感。",
             icon = Icons.Default.Speed,
             isActive = isZeroAnimationActive,
             onToggle = onToggleAnimations,
@@ -832,12 +832,12 @@ fun EasyEnableOptimizationSection(
         // 3. Wi-Fi Gaming Low-Latency Card
         EasyToggleCard(
             title = "Wi-Fi 低延迟模式（系统级）",
-            description = "Reduces power-save Wi-Fi stalls where the device supports it",
+            description = "在设备支持时减少 Wi-Fi 省电策略造成的网络延迟。",
             icon = Icons.Default.Wifi,
             isActive = isWifiGamingActive,
             onToggle = onToggleWifi,
             tag = "toggle_wifi_gaming",
-            status = if (isWifiGamingActive) "Verified on this device" else null
+            status = if (isWifiGamingActive) "此设备已验证" else null
         )
 
         HbCard(contentPadding = PaddingValues(16.dp)) {
@@ -848,7 +848,7 @@ fun EasyEnableOptimizationSection(
                     color = TextPrimary
                 )
                 Text(
-                    "Global Vulkan and SurfaceFlinger overrides are disabled because they affect the whole display pipeline, including video players. Automatic game profiles use per-app Android Game Mode and Doze allowlisting; XZ's general touch, animation, Wi-Fi and power controls remain system-wide.",
+                    "全局 Vulkan 和 SurfaceFlinger 覆写已停用，因为它们会影响整个显示合成链路，包括视频播放器。自动游戏档案只请求按应用生效的 Android 游戏模式；XZ 的常规触控、动画、Wi-Fi 和电源控制仍属于系统级设置。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
@@ -883,12 +883,12 @@ fun EasyEnableOptimizationSection(
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        "Refresh rate lock",
+                        "刷新率锁定",
                         style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                         color = TextPrimary
                     )
                     Text(
-                        if (isGlobalHighRefreshActive) "Global high refresh owns this setting; disable it to choose manually" else "Choose a rate reported as supported by this device",
+                        if (isGlobalHighRefreshActive) "当前由全局高刷新率功能控制；关闭该功能后才能手动选择。" else "请选择设备系统报告支持的刷新率。",
                         style = MaterialTheme.typography.bodySmall,
                         color = TextMuted,
                         fontSize = 11.sp
@@ -949,7 +949,7 @@ fun EasyEnableOptimizationSection(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Icon(Icons.Default.Dns, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(16.dp))
-                        Text("Gaming DNS", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+                        Text("游戏 DNS 设置", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
                     Text(
                         text = when (selectedDns) {
@@ -986,7 +986,7 @@ fun EasyEnableOptimizationSection(
                         Text("整理缓存", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
                     }
                     Text(
-                        text = "Trim app caches (up to 5 GB)",
+                        text = "整理应用缓存（最多 5 GB）",
                         fontSize = 11.sp,
                         color = TextSecondary,
                         maxLines = 1
@@ -1023,32 +1023,32 @@ fun GamingTuningSection(
 
         EasyToggleCard(
             title = "缓存应用冻结",
-            description = "Freezes cached apps more aggressively (Android 11+)",
+            description = "更积极地冻结缓存应用（需要安卓 11 或更高版本）。",
             icon = Icons.Default.AcUnit,
             isActive = isCachedFreezerActive,
             onToggle = onToggleFreezer,
             tag = "toggle_cached_freezer",
-            status = if (isCachedFreezerActive) "Verified on this device" else null
+            status = if (isCachedFreezerActive) "此设备已验证" else null
         )
 
         EasyToggleCard(
             title = "关闭自动亮度",
-            description = "Keeps the screen brightness fixed during a session",
+            description = "在使用期间保持屏幕亮度固定。",
             icon = Icons.Default.WbSunny,
             isActive = isAdaptiveBrightnessOff,
             onToggle = onToggleAdaptiveBrightness,
             tag = "toggle_adaptive_brightness",
-            status = if (isAdaptiveBrightnessOff) "Verified on this device" else null
+            status = if (isAdaptiveBrightnessOff) "此设备已验证" else null
         )
 
         EasyToggleCard(
             title = "显示屏幕刷新率",
-            description = "Adds Android's refresh-rate overlay",
+            description = "显示安卓系统提供的屏幕刷新率信息。",
             icon = Icons.Default.Speed,
             isActive = isShowRefreshRateActive,
             onToggle = onToggleShowRefreshRate,
             tag = "toggle_show_refresh_rate",
-            status = if (isShowRefreshRateActive) "Verified on this device" else null
+            status = if (isShowRefreshRateActive) "此设备已验证" else null
         )
     }
 }
@@ -1088,7 +1088,7 @@ fun AdvancedTuningSection(
 
         EasyToggleCard(
             title = "设备全局固定性能模式",
-            description = "Requests the device-selected fixed CPU/GPU operating point. It is not a max-clock lock and may still heat up; firmware thermal protection stays active (Android 11+)",
+            description = "请求设备选择固定的 CPU/GPU 工作档位。这不是最高频率锁定，设备仍可能升温；固件温控保护始终保持启用（需要安卓 11 或更高版本）。",
             icon = Icons.Default.Bolt,
             isActive = isSustainedPerfActive,
             onToggle = onToggleSustainedPerf,
@@ -1097,7 +1097,7 @@ fun AdvancedTuningSection(
 
         EasyToggleCard(
             title = "后台进程策略（实验性）",
-            description = "Advanced only; may allow more background processes and increase memory pressure. Not included in XZ mode.",
+            description = "仅供高级用户使用；可能允许更多后台进程并增加内存压力，不包含在 XZ 一键模式中。",
             icon = Icons.Default.Shield,
             isActive = isPhantomProtectionActive,
             onToggle = onTogglePhantom,
@@ -1106,7 +1106,7 @@ fun AdvancedTuningSection(
 
         EasyToggleCard(
             title = "关闭省电模式限制（系统级）",
-            description = "Disables Battery Saver and Adaptive Battery policies only; does not set CPU clocks or thermal limits",
+            description = "只调整省电模式和自适应电池策略，不设置 CPU 频率，也不修改温控上限。",
             icon = Icons.Default.BatteryChargingFull,
             isActive = isBatteryThrottleOff,
             onToggle = onToggleBattery,
@@ -1115,7 +1115,7 @@ fun AdvancedTuningSection(
 
         EasyToggleCard(
             title = "游戏勿扰模式",
-            description = "Priority-only DND: no popups or heads-up banners mid-match",
+            description = "仅启用优先级勿扰，游戏期间减少通知弹窗和横幅打扰。",
             icon = Icons.Default.NotificationsOff,
             isActive = isGameDndActive,
             onToggle = onToggleGameDnd,
@@ -1129,7 +1129,7 @@ fun AdvancedTuningSection(
             ActionTile(
                 modifier = Modifier.weight(1f),
                 title = "清理后台应用",
-                subtitle = "Kill cached apps",
+                subtitle = "清理缓存后台应用",
                 icon = Icons.Default.Memory,
                 tint = NeonCyan,
                 onClick = onKillBackground,
@@ -1138,7 +1138,7 @@ fun AdvancedTuningSection(
             ActionTile(
                 modifier = Modifier.weight(1f),
                 title = "存储维护",
-                subtitle = "TRIM + dexopt",
+                subtitle = "存储整理与应用代码优化",
                 icon = Icons.Default.Storage,
                 tint = ElectricOrange,
                 onClick = onStorageMaintenance,
@@ -1149,7 +1149,7 @@ fun AdvancedTuningSection(
         ActionTile(
             modifier = Modifier.fillMaxWidth(),
             title = "恢复原始设置",
-            subtitle = "Undo every tweak back to the exact values you had before",
+            subtitle = "将所有已修改设置恢复到操作前保存的原始值。",
             icon = Icons.Default.RestartAlt,
             tint = DangerRed,
             onClick = onRestoreDefaults
@@ -1369,7 +1369,7 @@ fun ShizukuStatusBanner(
                 )
             }
             StatChip(
-                label = if (isAuthorized) "ACTIVE" else "ACTION",
+                label = if (isAuthorized) "已授权" else "需操作",
                 color = accent
             )
         }
@@ -1429,7 +1429,7 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
         val grey = TextSecondary
 
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            TelemetryCard(Modifier.weight(1f), 125.dp, "LIVE FPS", Icons.Default.Speed, NeonCyan) {
+            TelemetryCard(Modifier.weight(1f), 125.dp, "实时帧率", Icons.Default.Speed, NeonCyan) {
                 Text(
                     text = fps?.let { "${it.toInt()}" } ?: "--",
                     style = MaterialTheme.typography.headlineLarge.copy(
@@ -1440,14 +1440,14 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
                 )
                 Text(
                     text = if (fps != null)
-                        "1% low ${telemetry.onePercentLowFps?.toInt() ?: "--"} · ${hz}Hz panel"
-                    else telemetry.statusNote ?: "No data",
+                        "1% 低帧率 ${telemetry.onePercentLowFps?.toInt() ?: "--"} · ${hz}Hz 屏幕"
+                    else telemetry.statusNote ?: "暂无数据",
                     fontSize = 10.sp,
                     color = grey,
                     maxLines = 2
                 )
             }
-            TelemetryCard(Modifier.weight(1f), 125.dp, "FRAMETIME", Icons.Default.Timeline, NeonCyan) {
+            TelemetryCard(Modifier.weight(1f), 125.dp, "帧时间", Icons.Default.Timeline, NeonCyan) {
                 Text(
                     text = telemetry.frametimeMs?.let { "$it ms" } ?: "--",
                     style = MaterialTheme.typography.titleLarge.copy(
@@ -1457,7 +1457,7 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
                     color = TextPrimary
                 )
                 Text(
-                    text = jank?.let { "Jank: $it%" } ?: "Jank: --",
+                    text = jank?.let { "卡顿率：$it%" } ?: "卡顿率：--",
                     fontSize = 11.sp,
                     color = when {
                         jank == null -> grey
@@ -1466,7 +1466,7 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
                     }
                 )
                 Text(
-                    text = if (fps != null) "via ${telemetry.frameSource}" else "not measuring",
+                    text = if (fps != null) "via ${telemetry.frameSource}" else "暂无采样",
                     fontSize = 10.sp,
                     color = grey
                 )
@@ -1476,7 +1476,7 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             TelemetryCard(Modifier.weight(1f), 120.dp, "CPU / GPU", Icons.Default.Memory, NeonCyan) {
                 Text(
-                    text = telemetry.cpuUsagePct?.let { "${it.toInt()}% load" } ?: "-- load",
+                    text = telemetry.cpuUsagePct?.let { "${it.toInt()}% load" } ?: "负载 --",
                     fontSize = 14.sp,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = FontFamily.Monospace,
@@ -1484,9 +1484,9 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
                 )
                 val cpuT = telemetry.cpuTempCelsius?.let { "${it.toInt()}°" } ?: "--"
                 val gpuT = telemetry.gpuTempCelsius?.let { "${it.toInt()}°" } ?: "--"
-                Text("CPU $cpuT · GPU $gpuT", fontSize = 11.sp, color = grey)
+                Text("处理器 $cpuT · 图形处理器 $gpuT", fontSize = 11.sp, color = grey)
                 Text(
-                    text = telemetry.cpuFrequencySummary?.let { "READ-ONLY CLK $it" } ?: "CPU clock: unavailable",
+                    text = telemetry.cpuFrequencySummary?.let { "只读频率 $it" } ?: "处理器频率：无法读取",
                     fontSize = 9.sp,
                     color = grey,
                     maxLines = 2,
@@ -1528,14 +1528,14 @@ fun LiveTelemetrySection(telemetry: MainViewModel.TelemetryState) {
                 Text(
                     text = when {
                         pw == null -> "功耗不可读取"
-                        telemetry.isCharging -> "charging +$pw mW"
-                        else -> "drawing $pw mW"
+                        telemetry.isCharging -> "充电输入 +$pw mW"
+                        else -> "当前功耗 $pw mW"
                     },
                     fontSize = 10.sp,
                     color = grey
                 )
             }
-            TelemetryCard(Modifier.weight(1f), 105.dp, "DISPLAY", Icons.Default.Speed, NeonCyan) {
+            TelemetryCard(Modifier.weight(1f), 105.dp, "显示", Icons.Default.Speed, NeonCyan) {
                 Text(
                     text = "${hz}Hz",
                     style = MaterialTheme.typography.titleMedium.copy(
@@ -1609,7 +1609,7 @@ fun HudControlsCard(
     onOpenAccessibilitySettings: () -> Unit
 ) {
     HbCard(contentPadding = PaddingValues(16.dp)) {
-            SectionHeader(title = "Floating overlay & services")
+            SectionHeader(title = "悬浮窗与系统服务")
 
             // Telemetry HUD Toggle Row
             Row(
@@ -1618,8 +1618,8 @@ fun HudControlsCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Floating Telemetry HUD", fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text("Live draggable FPS, frametime curve, and temp", fontSize = 12.sp, color = TextMuted)
+                    Text("实时性能悬浮窗", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("可拖动查看帧率、帧时间曲线和设备温度。", fontSize = 12.sp, color = TextMuted)
                 }
                 HbSwitch(
                     checked = isHudRunning,
@@ -1637,15 +1637,15 @@ fun HudControlsCard(
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("Screen Center Crosshair", fontWeight = FontWeight.Bold, color = TextPrimary)
-                    Text("Hardware crosshair overlay for shooter games", fontSize = 12.sp, color = TextMuted)
+                    Text("屏幕中心准星", fontWeight = FontWeight.Bold, color = TextPrimary)
+                    Text("为射击类游戏显示屏幕准星悬浮层。", fontSize = 12.sp, color = TextMuted)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     IconButton(
                         onClick = onConfigureCrosshair,
                         modifier = Modifier.testTag("btn_configure_crosshair")
                     ) {
-                        Icon(Icons.Default.Tune, contentDescription = "Crosshair Settings", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Tune, contentDescription = "准星设置", tint = MaterialTheme.colorScheme.primary)
                     }
                     HbSwitch(
                         checked = isCrosshairActive,
@@ -1666,7 +1666,7 @@ fun HudControlsCard(
                     onClick = onOpenOverlaySettings,
                     modifier = Modifier.weight(1f).testTag("btn_overlay_permission")
                 ) {
-                    Text("Overlay Perms", fontSize = 12.sp)
+                    Text("悬浮窗权限", fontSize = 12.sp)
                 }
                 OutlinedButton(
                     onClick = onOpenAccessibilitySettings,
