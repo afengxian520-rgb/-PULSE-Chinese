@@ -40,32 +40,32 @@ class PerformanceEngineRestoreTest {
             fun ok(output: String = "") =
                 Result.success(ShizukuShellExecutor.ShellResult(0, output, ""))
 
-            Regex("^settings get (\\\\S+) (\\\\S+)$").matchEntire(command)?.let {
+            Regex("^settings get (\\S+) (\\S+)$").matchEntire(command)?.let {
                 return ok(settings[it.groupValues[1] to it.groupValues[2]] ?: "null")
             }
-            Regex("^settings put (\\\\S+) (\\\\S+) '?(.*?)'?$").matchEntire(command)?.let {
+            Regex("^settings put (\\S+) (\\S+) '?(.*?)'?$").matchEntire(command)?.let {
                 settings[it.groupValues[1] to it.groupValues[2]] = it.groupValues[3].removeSurrounding("'")
                 return ok()
             }
-            Regex("^settings delete (\\\\S+) (\\\\S+)$").matchEntire(command)?.let {
+            Regex("^settings delete (\\S+) (\\S+)$").matchEntire(command)?.let {
                 settings.remove(it.groupValues[1] to it.groupValues[2])
                 return ok()
             }
-            Regex("^device_config get (\\\\S+) (\\\\S+)$").matchEntire(command)?.let {
+            Regex("^device_config get (\\S+) (\\S+)$").matchEntire(command)?.let {
                 return ok(deviceConfig[it.groupValues[1] to it.groupValues[2]] ?: "null")
             }
-            Regex("^device_config put (\\\\S+) (\\\\S+) '?(.*?)'?$").matchEntire(command)?.let {
+            Regex("^device_config put (\\S+) (\\S+) '?(.*?)'?$").matchEntire(command)?.let {
                 deviceConfig[it.groupValues[1] to it.groupValues[2]] = it.groupValues[3].removeSurrounding("'")
                 return ok()
             }
-            Regex("^device_config delete (\\\\S+) (\\\\S+)$").matchEntire(command)?.let {
+            Regex("^device_config delete (\\S+) (\\S+)$").matchEntire(command)?.let {
                 deviceConfig.remove(it.groupValues[1] to it.groupValues[2])
                 return ok()
             }
-            Regex("^getprop (\\\\S+)$").matchEntire(command)?.let {
+            Regex("^getprop (\\S+)$").matchEntire(command)?.let {
                 return ok(properties[it.groupValues[1]] ?: "")
             }
-            Regex("^setprop (\\\\S+) '?(.*?)'?$").matchEntire(command)?.let {
+            Regex("^setprop (\\S+) '?(.*?)'?$").matchEntire(command)?.let {
                 properties[it.groupValues[1]] = it.groupValues[2].removeSurrounding("'")
                 return ok()
             }
@@ -156,7 +156,7 @@ class PerformanceEngineRestoreTest {
         val prefs = app.getSharedPreferences("hyperboost_snapshots", Context.MODE_PRIVATE)
 
         shell.settings["system" to "peak_refresh_rate"] = "90"
-        prefs.edit().putString("system/peak_refresh_rate", "\\u0000unset").apply()
+        prefs.edit().putString("system/peak_refresh_rate", "\u0000unset").apply()
 
         val problems = engine.restoreAllDefaults()
 
