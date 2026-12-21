@@ -451,3 +451,25 @@
 - 只有单测全通过、Kotlin 编译成功、APK 校验及 SHA-256 生成成功、7.3 APK artifact 成功上传，才可以宣布 7.3 构建完成。
 
 **唯一项目总文件仍为本文件；后续 CI 和设备实测均续写本节，不另建分散报告。**
+
+
+## 15. 2026-12-21：XZ 模式 7.3 构建成功（Run #94）
+
+### 15.1 构建结果
+- GitHub Actions Run #94：`50800215813`，commit `ffa080e5598e37c3c9d1e01dc3b32b28ab8e65a4`，最终状态 `success`。
+- 单元测试 `testDebugUnitTest` 与 APK 编译 `assembleDebug` 均成功；Gradle 输出 `BUILD SUCCESSFUL`，共 47 个 actionable tasks（46 executed、1 from cache）。
+- APK 校验和生成、artifact 上传均成功；artifact ID `17438066883`，名称 `XZ-Mode-7.3-debug-APK`，约 34.48 MB ZIP，保留至 2027-01-04。
+- 构建日志中的 APK SHA-256：`7b430eaaa7aee3b38536d3f487911d6ec974148d37781eb9421c1d4a3ef9afff`。已下载 artifact 并解压核对，`sha256sum -c SHA256SUMS.txt` 返回 OK。
+
+### 15.2 版本与包信息
+- 本次构建源码的 `app/build.gradle.kts` 明确设置 `versionName = "7.3"`。
+- `versionCode` 下限为 `100073`，保留 CI 环境中更高的 VERSION_CODE。
+- 原 `applicationId = "com.aistudio.hyperboost.mkvxyz"` 保持不变，以维持包名连续性。
+- APK 文件大小：32,097,094 bytes；artifact 内同时包含 patched source ZIP 与 SHA256SUMS.txt。
+- 注意：CI 的“Verify APK”步骤当前实际执行的是定位 APK、复制产物并计算 SHA-256；并未在该步骤显式运行 `apksigner verify` 或从二进制 Manifest 读取 versionCode。故本节不将签名证书和 APK 内部元数据校验描述为已独立完成。
+
+### 15.3 当前交付状态与未完成验收
+- 7.3 的单元测试和 Debug APK 构建已通过，构建产物已生成，可以提供下载。
+- 尚未在用户的 Android 17 手机上安装、启动或长时间运行实测；也未验证该设备的视频播放无花屏、白名单切换恢复、游戏帧率/帧时间或温度变化。
+- 尚无实机性能对照数据，不得宣称 FPS、温度或功耗已有量化提升。
+- 后续实机验证需重点检查：首次启动/权限流程、关闭 XZ、切出游戏、移除白名单后 Game Mode 恢复、视频播放/桌面/普通应用无全局图形副作用。
