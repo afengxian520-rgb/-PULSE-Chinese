@@ -528,6 +528,26 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
         }
     }
 
+    private fun isForegroundWhitelistedGame(): Boolean {
+        val packageName = telemetryHub.foregroundPackage.value ?: return false
+        return packageName == activeProfilePackage &&
+            _installedGames.value.any { it.packageName == packageName && it.isOptimized }
+    }
+
+    private fun stopGameOnlyTools() {
+        if (AutoTapService.isRunning.value) stopAutoTap()
+        if (OverlayHudService.isHudRunning.value) {
+            context.startService(Intent(context, OverlayHudService::class.java).apply {
+                action = OverlayHudService.ACTION_STOP_HUD
+            })
+        }
+        if (OverlayHudService.isCrosshairActive.value) {
+            context.startService(Intent(context, OverlayHudService::class.java).apply {
+                action = OverlayHudService.ACTION_TOGGLE_CROSSHAIR
+            })
+        }
+    }
+
     private suspend fun onForegroundChanged(pkg: String) {
         if (pkg != activeProfilePackage) gameModeRequestEpoch += 1L
 
@@ -545,6 +565,7 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
                 lastSnapdragonThermalAttemptPackage = null
                 lastSnapdragonThermalAttemptMode = null
                 lastSnapdragonThermalAttemptAtMs = 0L
+                stopGameOnlyTools()
                 endGameSession(previousGamePackage)
             }
             return
@@ -567,6 +588,7 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
                 lastSnapdragonThermalAttemptPackage = null
                 lastSnapdragonThermalAttemptMode = null
                 lastSnapdragonThermalAttemptAtMs = 0L
+                stopGameOnlyTools()
                 endGameSession(previousGamePackage)
             }
 
@@ -597,6 +619,7 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
                         Log.i(TAG, "Left ${previousGamePackage}; refresh rate restored")
                     }
                 }
+                stopGameOnlyTools()
                 endGameSession(previousGamePackage)
             }
         }
@@ -930,13 +953,12 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
         runToggle(_isShowRefreshRateActive, "Refresh-rate overlay") { performanceEngine.setShowRefreshRate(it) }
 
     /** Turns Battery Saver off, then measures the gyroscope's real sample rate. */
+    /** Read-only sensor diagnostic; it uses the current power policy unchanged. */
     fun runGyroCheck() = runAction("Gyro check") {
-        val saver = performanceEngine.turnOffBatterySaver()
-        val prefix = if (saver.isSuccess) "省电模式已关闭。" else "Could not turn 省电模式已关闭。"
         val reading = GyroProbe.measure(context)
         val hz = reading.hz
-        if (hz == null) Result.failure<String>(RuntimeException(prefix + reading.note))
-        else Result.success(prefix + "陀螺仪采样频率约为 ${hz.roundToInt()} Hz. " + reading.note)
+        if (hz == null) Result.failure<String>(RuntimeException("陀螺仪暂时无法读取：" + reading.note))
+        else Result.success("当前电源策略下，陀螺仪采样频率约为 " + hz.roundToInt() + " Hz。 " + reading.note)
     }
 
     /** Loads the user-installed apps and which of them are frozen. System and protected apps are never listed. */
@@ -998,6 +1020,10 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
     fun runNetworkPing() = runAction("Network ping") { performanceEngine.runNetworkPing() }
 
     fun startAutoTap(config: AutoTapService.Config) {
+        if (!isForegroundWhitelistedGame()) {
+            emitMessage("自动点击只允许在当前前台白名单游戏中启动；普通应用和视频播放器不会启用。")
+            return
+        }
         when {
             !Settings.canDrawOverlays(context) ->
                 emitMessage("自动点击需要悬浮窗权限，请前往系统设置授权。")
@@ -1207,6 +1233,10 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
     }
 
     fun toggleHudOverlay() {
+        if (!OverlayHudService.isHudRunning.value && !isForegroundWhitelistedGame()) {
+            emitMessage("实时性能悬浮窗只允许在当前前台白名单游戏中启动。")
+            return
+        }
         if (!Settings.canDrawOverlays(context)) {
             viewModelScope.launch {
                 _userFeedbackMessage.emit("需要悬浮窗权限，请前往系统设置授权。")
@@ -1224,6 +1254,10 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
     }
 
     fun toggleCrosshair() {
+        if (!OverlayHudService.isCrosshairActive.value && !isForegroundWhitelistedGame()) {
+            emitMessage("游戏准星只允许在当前前台白名单游戏中显示。")
+            return
+        }
         if (!Settings.canDrawOverlays(context)) {
             viewModelScope.launch {
                 _userFeedbackMessage.emit("准星功能需要悬浮窗权限。")

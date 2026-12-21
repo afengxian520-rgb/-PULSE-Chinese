@@ -696,19 +696,10 @@ class PerformanceEngine(
         ))
 
     /** Run the idle-maintenance job now: fstrim + background dexopt for faster storage and app starts. */
-    suspend fun runStorageMaintenance(): Result<String> = runAll(
-        "已请求存储维护与后台应用代码优化。",
-        {
-            shell.execute("sm idle-maint run", ShizukuShellExecutor.LONG_TIMEOUT_MS).mapCatching {
-                if (it.exitCode != 0) throw RuntimeException("sm idle-maint: ${it.errorText()}")
-            }
-        },
-        {
-            shell.execute("cmd package bg-dexopt-job", ShizukuShellExecutor.LONG_TIMEOUT_MS).mapCatching {
-                if (it.exitCode != 0) throw RuntimeException("bg-dexopt-job: ${it.errorText()}")
-            }
-        }
-    )
+    suspend fun runStorageMaintenance(): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不触发全系统存储维护或其他应用的后台代码优化。"
+        ))
 
     // ------------------------------------------------------------------------------------------
     // Per-app tuning
@@ -967,6 +958,11 @@ class PerformanceEngine(
 
     /** Turns off real-time background blur (Android 12+). Restored from the settings snapshot. */
     suspend fun setWindowBlurDisabled(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再修改全局窗口合成设置。"
+            ))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return Result.failure(UnsupportedOperationException("Window blur control needs Android 12+"))
         }
@@ -980,7 +976,10 @@ class PerformanceEngine(
     }
 
     /** Turns Battery Saver off only. Adaptive Battery is left alone (unlike [setBatteryThrottlingOff]). */
-    suspend fun turnOffBatterySaver(): Result<Unit> = putSetting("global", "low_power", "0")
+    suspend fun turnOffBatterySaver(): Result<Unit> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：检测工具不会更改系统级省电模式。"
+        ))
 
     /** Android 11+ cached-app freezer. More aggressive freezing can keep memory free during games. */
     suspend fun setCachedAppsFreezer(enable: Boolean): Result<String> {
