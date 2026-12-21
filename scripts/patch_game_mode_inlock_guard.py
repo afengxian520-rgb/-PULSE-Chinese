@@ -107,26 +107,26 @@ if old in m: m=m.replace(old,new,1)
 
 # The explicit Snapdragon enable button also needs an in-lock foreground check.
 old='''performanceEngine.setAndroidGameMode(game.packageName, mode)
-                    .onSuccess { _userFeedbackMessage.emit("\${game.appName}：已应用该游戏专属 $mode 模式。") }'''
+                    .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }'''
 new='''performanceEngine.setAndroidGameMode(game.packageName, mode) {
                     _isSnapdragonProfileActive.value &&
                         telemetryHub.foregroundPackage.value == game.packageName &&
                         _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
                 }
-                    .onSuccess { _userFeedbackMessage.emit("\${game.appName}：已应用该游戏专属 $mode 模式。") }'''
+                    .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }'''
 if old in m:
     m=m.replace(old,new,1)
 
 # Turning off the Snapdragon policy returns the active package to its manually saved game preference,
 # but must not write to a package that stopped being foreground while the request waited for the lock.
 old='''performanceEngine.setAndroidGameMode(active.packageName, active.gameMode)
-                .onFailure { _userFeedbackMessage.emit("\${active.appName}：恢复已保存游戏模式失败：\${it.message}") }'''
+                .onFailure { _userFeedbackMessage.emit("${active.appName}：恢复已保存游戏模式失败：${it.message}") }'''
 new='''performanceEngine.setAndroidGameMode(active.packageName, active.gameMode) {
                 activeProfilePackage == active.packageName &&
                     telemetryHub.foregroundPackage.value == active.packageName &&
                     _installedGames.value.any { it.packageName == active.packageName && it.isOptimized }
             }
-                .onFailure { _userFeedbackMessage.emit("\${active.appName}：恢复已保存游戏模式失败：\${it.message}") }'''
+                .onFailure { _userFeedbackMessage.emit("${active.appName}：恢复已保存游戏模式失败：${it.message}") }'''
 if old in m:
     m=m.replace(old,new,1)
 
