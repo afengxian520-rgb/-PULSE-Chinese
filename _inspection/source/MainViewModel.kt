@@ -589,7 +589,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Enables the Snapdragon 7 Gen 3 policy for explicitly whitelisted games only. */
     fun applySnapdragon7Gen3Profile() {
         if (!isSnapdragon7Gen3) {
-            emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$chipsetName），未应用芯片专属策略。")
+            val localizedChipsetName = when (chipsetName) {
+                "Qualcomm Snapdragon 7 Gen 3" -> "高通骁龙 7 Gen 3"
+                "SoC 未知" -> "芯片型号未知"
+                else -> chipsetName
+            }
+            emitMessage("当前设备未识别为骁龙 7 Gen 3（检测到：$localizedChipsetName），未应用芯片专属策略。")
             return
         }
         launchBoostTask {
