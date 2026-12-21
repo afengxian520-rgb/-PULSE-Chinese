@@ -739,7 +739,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun friendlyFeatureError(label: String): String =
-        "$label暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。"
+        "${label}暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。"
 
     private fun runToggle(
         flow: MutableStateFlow<Boolean>,
@@ -769,7 +769,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             try {
                 _userFeedbackMessage.emit(action().getOrThrow())
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label执行失败：${e.message}")
+                _userFeedbackMessage.emit("${label}执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1346,7 +1346,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label执行失败：${e.message}")
+                _userFeedbackMessage.emit("${label}执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
@@ -1364,7 +1364,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 _userFeedbackMessage.emit(res)
                 reconcileEngineState()
             } catch (e: Exception) {
-                _userFeedbackMessage.emit("$label执行失败：${e.message}")
+                _userFeedbackMessage.emit("${label}执行失败：${e.message}")
             } finally {
                 _isBusy.value = false
             }
