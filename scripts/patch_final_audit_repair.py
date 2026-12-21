@@ -254,7 +254,7 @@ for old, new in {
     '"Stability Guard: temperatures are normal again, refresh rate restored."': '"设备温度已恢复正常，稳定性保护已解除刷新率限制。"',
 }.items():
     s = s.replace(old, new)
-vm_path.write_text(s.replace("$", "$"), encoding="utf-8")
+path.write_text(s, encoding="utf-8")
 
 # 4) Localize remaining update dialogs and dashboard game labels.
 path, s = file("MainActivity.kt")
