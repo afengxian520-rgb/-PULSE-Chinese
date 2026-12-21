@@ -30,6 +30,8 @@ on:
       - 'scripts/patch_game_scope_hardening_v2.py'
       - 'scripts/patch_7_3_isolation_tests.py'
       - 'scripts/references/**'
+      - 'assets/xz-landscape-patch.py.gz.b64'
+      - 'assets/xz-startup-video.gz.b64.part*'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -290,6 +292,22 @@ jobs:
           set -euo pipefail
           python3 scripts/patch_7_3_isolation_tests.py "$PROJECT_DIR"
 
+      - name: Apply landscape game launcher and verified user startup video
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/xz-landscape-assets"
+          base64 --decode assets/xz-landscape-patch.py.gz.b64 | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
+          cat assets/xz-startup-video.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video.gz.b64"
+          base64 --decode "$RUNNER_TEMP/xz-startup-video.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-verified.mp4"
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
+          python3 -m py_compile "$RUNNER_TEMP/patch_landscape_game_launcher.py"
+          python3 "$RUNNER_TEMP/patch_landscape_game_launcher.py" "$PROJECT_DIR" "$RUNNER_TEMP/xz-startup-verified.mp4"
+          test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
+
       - name: Package patched source archive
         shell: bash
         env:
@@ -298,7 +316,7 @@ jobs:
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cd "$PROJECT_DIR"
-          zip -q -r "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-patched-source.zip" .
+          zip -q -r "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-Landscape-patched-source.zip" .
 
       - name: Export source files for repair review
         shell: bash
@@ -351,7 +369,7 @@ jobs:
           chmod +x gradlew
           ./gradlew testDebugUnitTest assembleDebug --no-daemon --stacktrace
 
-      - name: Verify APK and create checksum
+      - name: Verify landscape APK identity, embedded startup video, and checksum
         shell: bash
         env:
           PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
@@ -360,20 +378,28 @@ jobs:
           cd "$PROJECT_DIR"
           apk="$(find app/build/outputs/apk/debug -maxdepth 1 -type f -name '*.apk' | head -n1)"
           test -n "$apk"
+          AAPT="$ANDROID_HOME/build-tools/36.0.0/aapt"
+          test -x "$AAPT"
+          BADGING="$("$AAPT" dump badging "$apk")"
+          echo "$BADGING" | grep -F "package: name='com.aistudio.hyperboost.mkvxyz'"
+          echo "$BADGING" | grep -E "versionCode='100074'.*versionName='7.3'"
+          unzip -Z1 "$apk" | grep -Fx 'res/raw/xz_startup.mp4'
+          unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
+          printf '%s  %s\n' '76dd6890de68461af76c693672b64ec791153ecfefe4467e7b257191e7594981' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
-          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-debug.apk"
+          cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-Landscape-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
-          sha256sum XZ-Mode-7.3-debug.apk > SHA256SUMS.txt
+          sha256sum XZ-Mode-7.3-Landscape-debug.apk > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
-      - name: Upload installable debug APK
+      - name: Upload landscape installable debug APK
         uses: actions/upload-artifact@v4
         with:
-          name: XZ-Mode-7.3-debug-APK
+          name: XZ-Mode-7.3-Landscape-debug-APK
           path: |
-            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-debug.apk
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-Landscape-debug.apk
             ${{ runner.temp }}/hyperboost-dist/SHA256SUMS.txt
-            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-patched-source.zip
+            ${{ runner.temp }}/hyperboost-dist/XZ-Mode-7.3-Landscape-patched-source.zip
           if-no-files-found: error
           retention-days: 14
 
