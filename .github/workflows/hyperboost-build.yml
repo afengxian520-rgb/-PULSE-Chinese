@@ -18,6 +18,8 @@ on:
       - 'scripts/patch_game_mode_reset.py'
       - 'scripts/patch_final_audit_repair.py'
       - 'scripts/patch_game_mode_snapshot_restore.py'
+      - 'scripts/patch_game_mode_mutex.py'
+      - 'scripts/patch_chinese_interface_complete.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
