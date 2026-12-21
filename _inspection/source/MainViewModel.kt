@@ -337,15 +337,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isGlobalHighRefreshActive.value = false
         _isMasterTurboActive.value = false
         xzBoostPackage = null
-        modePrefs.edit()
-            .putBoolean(PREF_XZ_MODE_ACTIVE, false)
-            .putBoolean("global_high_refresh_active", false)
-            .remove("global_high_refresh_previous_hz")
-            .apply()
         if (failures.isEmpty()) {
-            modePrefs.edit().putBoolean("xz_game_scope_migration_v1", true).apply()
+            modePrefs.edit()
+                .putBoolean(PREF_XZ_MODE_ACTIVE, false)
+                .putBoolean("global_high_refresh_active", false)
+                .remove("global_high_refresh_previous_hz")
+                .putBoolean("xz_game_scope_migration_v1", true)
+                .apply()
             _userFeedbackMessage.emit("旧版全局 XZ 设置已迁移恢复；现在的一键加速只作用于前台白名单游戏。")
         } else {
+            // Keep the old flags so the next Shizuku authorization retries the remaining restores.
             _userFeedbackMessage.emit("旧版全局设置有部分未能恢复，将在下次 Shizuku 授权后重试：" + failures.first())
         }
     }
@@ -666,6 +667,8 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
 
     private suspend fun disableGameScopedXzBoost(game: GameProfile) {
         val packageName = game.packageName
+        // Invalidate any queued profile/thermal write before the restore is serialized.
+        gameModeRequestEpoch += 1L
         val requestEpoch = gameModeRequestEpoch
         _isSnapdragonProfileActive.value = false
         modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
@@ -752,6 +755,7 @@ performanceEngine.setAndroidGameMode(game.packageName, mode, shouldApply = {
 
     /** Turns the chip policy off and returns the active whitelisted game to its saved mode. */
     fun disableSnapdragon7Gen3Profile() = launchBoostTask {
+        gameModeRequestEpoch += 1L
         _isSnapdragonProfileActive.value = false
         modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
         lastSnapdragonThermalMode = null

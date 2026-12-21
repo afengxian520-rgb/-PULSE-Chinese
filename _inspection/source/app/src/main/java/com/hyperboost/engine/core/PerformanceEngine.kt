@@ -743,7 +743,7 @@ class PerformanceEngine(
     )
 
     /** Read supported modes for one package. Read-only and never changes another application. */
-    suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
+    internal suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
         gameModeMutex.withLock {
             val validation = runCatching { requirePackage(packageName) }
             if (validation.isFailure) {
