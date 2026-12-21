@@ -599,6 +599,25 @@ s = region(
     "lock global refresh overlay"
 )
 
+
+# Doze allowlisting is package-scoped but can still alter an arbitrary non-game app.
+# It is unused by the 7.3 game profile and therefore disabled; remove/restore old entries only.
+dozeStart = "    suspend fun whitelistAppFromDoze(packageName: String): Result<String> = runCatching {"
+dozeEnd = "    /** Read supported modes for one package."
+if dozeStart in s:
+    s = region(
+        s,
+        dozeStart,
+        dozeEnd,
+        '''    suspend fun whitelistAppFromDoze(packageName: String): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不更改应用待机白名单；游戏优化只使用 Android Game Mode。"
+        ))
+
+''',
+        "disable Doze whitelist writes"
+    )
+
 core.write_text(s,encoding="utf-8")
 
 # Restore a complete, prebuilt 7.3 dashboard. Do not slice source ranges at build time.
@@ -699,6 +718,16 @@ x = x.replace(
     'onClick = { /* Locked in strict game-only isolation mode. */ }'
 )
 extra.write_text(x, encoding="utf-8")
+
+
+a = advanced.read_text(encoding="utf-8")
+a = a.replace('GroupLabel("SYSTEM CUSTOMIZATION")', 'GroupLabel("系统级功能（已锁定）")')
+a = a.replace('GroupLabel("VISUAL TWEAKS")', 'GroupLabel("显示偏好（已锁定）")')
+a = a.replace('options = listOf("Default", "1 min", "5 min", "15 min")',
+              'options = listOf("系统默认", "1 分钟", "5 分钟", "15 分钟")')
+a = a.replace('options = listOf("Off", "25%", "50%", "75%")',
+              'options = listOf("关闭", "25%", "50%", "75%")')
+advanced.write_text(a, encoding="utf-8")
 
 # Improve chip page visual hierarchy and keep every visible title Chinese.
 page=page_path.read_text(encoding="utf-8")
