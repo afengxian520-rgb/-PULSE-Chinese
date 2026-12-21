@@ -117,6 +117,15 @@ new_toggle = """    fun toggleGameOptimization(game: GameProfile) {
 
 """
 s = s[:start] + new_toggle + s[end:]
+# Keep comments aligned with the actual package-only behaviour and explicit opt-in defaults.
+s = s.replace(
+    "// Android Game Mode and the doze allowlist below are scoped to this game package.",
+    "// Android Game Mode requests are scoped to this game package; Doze standby allowlisting is intentionally excluded."
+)
+s = s.replace(
+    "// Remembered per game; new games default to auto-boost on.\n                        // Strict opt-in whitelist: newly discovered games are OFF by default.",
+    "// Saved per game; newly discovered games remain OFF until the user explicitly opts in."
+)
 vm_path.write_text(s, encoding="utf-8")
 
 policy_path = root / "core/Snapdragon7Gen3Policy.kt"
