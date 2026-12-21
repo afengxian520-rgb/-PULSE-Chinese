@@ -23,6 +23,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.background
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -91,10 +94,23 @@ fun Snapdragon7Gen3PerformancePage(
     val whitelisted = games.count { it.isOptimized }
     Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
         Card(
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)),
-            shape = RoundedCornerShape(22.dp)
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF10283A)),
+            shape = RoundedCornerShape(24.dp)
         ) {
-            Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .background(Brush.linearGradient(listOf(Color(0xFF153B55), Color(0xFF102333))))
+                    .padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Text(
+                    "GAME ONLY · 游戏白名单隔离",
+                    color = NeonGreen,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.1.sp
+                )
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Default.Memory, contentDescription = null, tint = NeonCyan)
                     Spacer(Modifier.width(10.dp))
@@ -104,7 +120,7 @@ fun Snapdragon7Gen3PerformancePage(
                     }
                 }
                 Text(
-                    "芯片识别通过后，策略只对你手动加入白名单的游戏生效。CPU/GPU 频率仍由 Android 与厂商调度器管理，不写入未经验证的频率节点。",
+                    "只在游戏位于前台且已加入白名单时，才会为该游戏包请求性能模式。不会写入全局图形、刷新率、CPU/GPU 频率或系统温控设置；视频播放器、桌面和普通应用不参与。",
                     color = TextSecondary,
                     style = MaterialTheme.typography.bodySmall
                 )
@@ -121,7 +137,7 @@ fun Snapdragon7Gen3PerformancePage(
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF132B3B))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("芯片规格基准（官方平台规格）", color = TextPrimary, fontWeight = FontWeight.Bold)
                 Text("中央处理器：1 个超大核最高 2.63 GHz · 3 个性能核最高 2.4 GHz · 4 个能效核最高 1.8 GHz", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
@@ -130,7 +146,7 @@ fun Snapdragon7Gen3PerformancePage(
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF132B3B))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Default.Thermostat, contentDescription = null, tint = NeonCyan)
@@ -145,7 +161,7 @@ fun Snapdragon7Gen3PerformancePage(
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF132B3B))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Default.Speed, contentDescription = null, tint = NeonCyan)
@@ -167,7 +183,7 @@ fun Snapdragon7Gen3PerformancePage(
             }
         }
 
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))) {
+        Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF132B3B))) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     androidx.compose.material3.Icon(Icons.Default.Security, contentDescription = null, tint = NeonCyan)

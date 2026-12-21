@@ -699,10 +699,13 @@ class PerformanceEngine(
      * A successful shell exit is not enough: ART may fall back to the verify filter when no
      * usable profile exists. Only report success when verbose output confirms speed-profile.
      */
-    suspend fun compileAppSpeedProfile(packageName: String): Result<String> = withContext(Dispatchers.IO) {
+    suspend fun compileAppSpeedProfile(packageName: String, shouldCompile: () -> Boolean): Result<String> = withContext(Dispatchers.IO) {
+        if (!shouldCompile()) {
+            return@withContext Result.failure(IllegalStateException("该游戏已不在有效白名单状态，或当前正在运行；已跳过预编译。"))
+        }
         val validation = runCatching { requirePackage(packageName) }
         if (validation.isFailure) {
-            return@withContext Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package name"))
+            return@withContext Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("应用包名无效"))
         }
         val command = "cmd package compile -m speed-profile -f -v $packageName"
         val shellResult = shell.execute(command, ShizukuShellExecutor.LONG_TIMEOUT_MS).getOrElse {
@@ -739,82 +742,150 @@ class PerformanceEngine(
         onFailure = { Result.failure<String>(it) }
     )
 
-    /**
-     * Set Android Game Mode for one package. Snapshot the current OEM mode before the first
-     * override. Serialize all changes so a delayed thermal request cannot overtake an exit restore.
-     */
-    suspend fun setAndroidGameMode(packageName: String, mode: String = "performance", shouldApply: () -> Boolean = { true }): Result<String> =
+    /** Read supported modes for one package. Read-only and never changes another application. */
+    suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
         gameModeMutex.withLock {
-            if (!shouldApply()) {
-                return@withLock Result.failure(IllegalStateException("游戏会话已结束或应用已退出白名单，已跳过过期模式请求。"))
+            val validation = runCatching { requirePackage(packageName) }
+            if (validation.isFailure) {
+                return@withLock Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("应用包名无效"))
             }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 return@withLock Result.failure(UnsupportedOperationException("安卓游戏模式需要 Android 12 或更新版本"))
             }
-            val validation = runCatching {
-                requirePackage(packageName)
-                require(mode in setOf("standard", "performance", "battery", "custom")) { "Invalid game mode" }
+            val output = readOut("cmd game list-modes $packageName")
+                ?: return@withLock Result.failure(UnsupportedOperationException("系统未开放该游戏的模式信息"))
+            val info = GameModeOutputParser.parse(output)
+                ?: return@withLock Result.failure(UnsupportedOperationException("系统返回的游戏模式信息无法解析"))
+            if (info.currentMode == "unsupported" ||
+                info.availableModes.none { it in setOf("standard", "performance", "battery") }
+            ) {
+                return@withLock Result.failure(UnsupportedOperationException("该应用未被系统识别为支持游戏模式的游戏"))
             }
-            if (validation.isFailure) {
-                return@withLock Result.failure(
-                    validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package or game mode")
-                )
-            }
-
-            val originalKey = "gamemode/original/$packageName"
-            val alreadyTracked = packageName in trackedPackages("gamemode")
-            if (!prefs.contains(originalKey)) {
-                val modeOutput = readOut("cmd game list-modes $packageName")
-                val originalMode = modeOutput?.let {
-                    Regex("current mode:\\s*(standard|performance|battery|custom|unsupported)", RegexOption.IGNORE_CASE)
-                        .find(it)?.groupValues?.get(1)?.lowercase()
-                }
-                if (originalMode == null || originalMode == "unsupported") {
-                    return@withLock Result.failure(UnsupportedOperationException(
-                        "系统无法读取 $packageName 原来的游戏模式；为保护原设置，本次不修改。"
-                    ))
-                }
-                prefs.edit().putString(originalKey, originalMode).apply()
-            }
-
-            val result = exec(
-                "cmd game mode $mode $packageName",
-                "已为 $packageName 请求 $mode 游戏模式。",
-                "系统不支持或未接受该游戏模式请求"
-            ).onSuccess {
-                trackPackage("gamemode", packageName)
-            }
-            if (result.isFailure && !alreadyTracked) {
-                prefs.edit().remove(originalKey).apply()
-            }
-            result
+            Result.success(info)
         }
 
-    /** Restore the exact Game Mode captured before XZ first changed this package. */
-    suspend fun resetAndroidGameMode(packageName: String, shouldReset: () -> Boolean = { true }): Result<String> =
-        gameModeMutex.withLock {
-            if (!shouldReset()) {
-                return@withLock Result.success("游戏已重新进入有效会话，已跳过过期恢复请求。")
-            }
-            val validation = runCatching { requirePackage(packageName) }
-            if (validation.isFailure) {
-                return@withLock Result.failure(
-                    validation.exceptionOrNull() ?: IllegalArgumentException("Invalid package name")
-                )
-            }
-            if (packageName !in trackedPackages("gamemode")) {
-                return@withLock Result.success("$packageName 没有 XZ 留下的游戏模式覆写。")
-            }
-            val originalMode = prefs.getString("gamemode/original/$packageName", null) ?: "standard"
-            exec(
-                "cmd game mode $originalMode $packageName",
-                "$packageName 已恢复原来的 $originalMode 游戏模式。",
-                "恢复该游戏原有模式失败"
-            ).onSuccess {
-                untrackPackage("gamemode", packageName)
-                prefs.edit().remove("gamemode/original/$packageName").apply()
-            }
+    /**
+     * Apply Android Game Mode to one explicitly whitelisted foreground game.
+     * A live eligibility predicate is mandatory and evaluated inside the engine mutex.
+     */
+    suspend fun setAndroidGameMode(
+        packageName: String,
+        mode: String,
+        shouldApply: () -> Boolean
+    ): Result<String> = gameModeMutex.withLock {
+        if (!shouldApply()) {
+            return@withLock Result.failure(IllegalStateException("游戏会话已结束或应用已退出白名单，已跳过过期模式请求。"))
         }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            return@withLock Result.failure(UnsupportedOperationException("安卓游戏模式需要 Android 12 或更新版本"))
+        }
+        val validation = runCatching {
+            requirePackage(packageName)
+            require(mode in setOf("standard", "performance", "battery")) { "Invalid game mode" }
+        }
+        if (validation.isFailure) {
+            return@withLock Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("游戏模式参数无效"))
+        }
+
+        val output = readOut("cmd game list-modes $packageName")
+            ?: return@withLock Result.failure(UnsupportedOperationException("系统未开放该游戏的模式信息"))
+        val info = GameModeOutputParser.parse(output)
+            ?: return@withLock Result.failure(UnsupportedOperationException("系统返回的游戏模式信息无法解析"))
+        if (info.currentMode == "unsupported" ||
+            info.availableModes.none { it in setOf("standard", "performance", "battery") }
+        ) {
+            return@withLock Result.failure(UnsupportedOperationException("该应用不支持 Android 游戏模式，未执行任何修改"))
+        }
+        if (mode !in info.availableModes) {
+            val label = when (mode) {
+                "performance" -> "性能优先"
+                "battery" -> "省电"
+                else -> "标准"
+            }
+            return@withLock Result.failure(UnsupportedOperationException("该游戏不支持" + label + "模式；已保持原设置"))
+        }
+
+        val originalKey = "gamemode/original/$packageName"
+        val alreadyTracked = packageName in trackedPackages("gamemode")
+        if (!prefs.contains(originalKey)) {
+            if (alreadyTracked) {
+                return@withLock Result.failure(IllegalStateException(
+                    "该游戏缺少旧版本的原始模式记录；为避免覆盖原设置，已阻止继续切换。请先检查旧记录。"
+                ))
+            }
+            if (info.currentMode !in setOf("standard", "performance", "battery")) {
+                return@withLock Result.failure(UnsupportedOperationException("无法读取该游戏可靠的原始模式，未执行修改"))
+            }
+            prefs.edit().putString(originalKey, info.currentMode).apply()
+        }
+
+        if (info.currentMode == mode) {
+            trackPackage("gamemode", packageName)
+            return@withLock Result.success("$packageName 已处于所选游戏模式。")
+        }
+
+        val command = shell.execute("cmd game mode $mode $packageName")
+            .getOrElse {
+                if (!alreadyTracked) prefs.edit().remove(originalKey).apply()
+                return@withLock Result.failure(it)
+            }
+        if (command.exitCode != 0) {
+            if (!alreadyTracked) prefs.edit().remove(originalKey).apply()
+            return@withLock Result.failure(RuntimeException(
+                "系统拒绝了该游戏的模式请求：" + command.stderr.ifBlank { command.stdout }
+            ))
+        }
+
+        // Retain the original-state marker after an accepted write, even if read-back is unavailable.
+        trackPackage("gamemode", packageName)
+        val verified = readOut("cmd game list-modes $packageName")
+            ?.let { GameModeOutputParser.parse(it)?.currentMode }
+        if (verified != mode) {
+            return@withLock Result.failure(IllegalStateException(
+                "系统已接受该游戏模式请求，但读回结果未确认目标模式；已保留恢复记录。"
+            ))
+        }
+        Result.success("$packageName 已确认切换为 $mode 游戏模式。")
+    }
+
+    /** Restore only a package mode previously snapshotted by XZ. Restore eligibility is mandatory. */
+    suspend fun resetAndroidGameMode(
+        packageName: String,
+        shouldReset: () -> Boolean
+    ): Result<String> = gameModeMutex.withLock {
+        if (!shouldReset()) {
+            return@withLock Result.success("游戏已重新进入有效会话，已跳过过期恢复请求。")
+        }
+        val validation = runCatching { requirePackage(packageName) }
+        if (validation.isFailure) {
+            return@withLock Result.failure(validation.exceptionOrNull() ?: IllegalArgumentException("应用包名无效"))
+        }
+        if (packageName !in trackedPackages("gamemode")) {
+            return@withLock Result.success("$packageName 没有 XZ 留下的游戏模式覆写。")
+        }
+        val originalMode = prefs.getString("gamemode/original/$packageName", null)
+            ?: return@withLock Result.failure(IllegalStateException("缺少该游戏的原始模式快照；没有擅自猜测恢复值。"))
+        if (originalMode !in setOf("standard", "performance", "battery")) {
+            return@withLock Result.failure(IllegalStateException("该游戏的原始模式快照无效，未执行恢复。"))
+        }
+        val command = shell.execute("cmd game mode $originalMode $packageName")
+            .getOrElse { return@withLock Result.failure(it) }
+        if (command.exitCode != 0) {
+            return@withLock Result.failure(RuntimeException(
+                "恢复该游戏原有模式失败：" + command.stderr.ifBlank { command.stdout }
+            ))
+        }
+        val verified = readOut("cmd game list-modes $packageName")
+            ?.let { GameModeOutputParser.parse(it)?.currentMode }
+        if (verified != originalMode) {
+            return@withLock Result.failure(IllegalStateException(
+                "系统未确认该游戏已恢复到原始模式；保留恢复记录以便再次处理。"
+            ))
+        }
+        untrackPackage("gamemode", packageName)
+        prefs.edit().remove("gamemode/original/$packageName").apply()
+        Result.success("$packageName 已恢复到原来的 $originalMode 游戏模式。")
+    }
 
     /** Put a non-essential background package into the restricted standby bucket. */
     suspend fun restrictBackgroundApp(packageName: String): Result<String> = runCatching {
@@ -1315,14 +1386,20 @@ class PerformanceEngine(
                 if (!SAFE_PACKAGE.matches(pkg)) {
                     problems += "游戏包名无效，未能恢复游戏模式"
                 } else {
-                    val originalMode = prefs.getString("gamemode/original/$pkg", null) ?: "standard"
-                    val restored = shell.execute("cmd game mode $originalMode $pkg")
-                        .getOrNull()?.exitCode == 0
-                    if (restored) {
+                    val originalMode = prefs.getString("gamemode/original/$pkg", null)
+                    if (originalMode !in setOf("standard", "performance", "battery")) {
+                        problems += "$pkg 缺少可信的原始游戏模式快照；没有猜测恢复值"
+                        continue
+                    }
+                    val command = shell.execute("cmd game mode $originalMode $pkg").getOrNull()
+                    val verified = if (command?.exitCode == 0) {
+                        readOut("cmd game list-modes $pkg")?.let { GameModeOutputParser.parse(it)?.currentMode }
+                    } else null
+                    if (verified == originalMode) {
                         untrackPackage("gamemode", pkg)
                         prefs.edit().remove("gamemode/original/$pkg").apply()
                     } else {
-                        problems += "未能将 $pkg 恢复为原来的游戏模式"
+                        problems += "未能确认 $pkg 已恢复到原来的游戏模式"
                     }
                 }
             }

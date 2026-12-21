@@ -629,7 +629,7 @@ fun XzModeHeroCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "XZ 模式",
+                        text = "XZ 游戏专属加速",
                         style = MaterialTheme.typography.titleMedium.copy(
                             fontWeight = FontWeight.Black,
                             letterSpacing = 0.3.sp
@@ -648,7 +648,7 @@ fun XzModeHeroCard(
                     }
                 }
                 Text(
-                    text = if (isActive) "已启用 $shownCount/$safeTotal 个设备支持的优化模块" else "一键应用设备支持的优化；不支持的项目会跳过并反馈",
+                    text = if (isActive) "仅对当前前台白名单游戏生效；不修改系统级设置" else "仅为前台白名单游戏请求性能模式；普通应用与视频播放器不受影响",
                     style = MaterialTheme.typography.bodySmall,
                     color = TextSecondary
                 )
@@ -810,7 +810,7 @@ fun EasyEnableOptimizationSection(
 
         // 1. Touch Prediction Card
         EasyToggleCard(
-            title = "触控响应优化（系统级）",
+            title = "触控响应优化（系统级·手动）",
             description = "启用设备支持的安卓触控预测设置；不会修改未经验证的触控防抖和长按参数。",
             icon = Icons.Default.TouchApp,
             isActive = isTouchBoostActive,
@@ -831,7 +831,7 @@ fun EasyEnableOptimizationSection(
 
         // 3. Wi-Fi Gaming Low-Latency Card
         EasyToggleCard(
-            title = "Wi-Fi 低延迟模式（系统级）",
+            title = "Wi-Fi 低延迟模式（系统级·手动）",
             description = "在设备支持时减少 Wi-Fi 省电策略造成的网络延迟。",
             icon = Icons.Default.Wifi,
             isActive = isWifiGamingActive,
@@ -843,27 +843,28 @@ fun EasyEnableOptimizationSection(
         HbCard(contentPadding = PaddingValues(16.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    "视频播放兼容性保护",
+                    "游戏隔离与视频兼容保护",
                     style = MaterialTheme.typography.titleMedium,
                     color = TextPrimary
                 )
                 Text(
-                    "全局 Vulkan 和 SurfaceFlinger 覆写已停用，因为它们会影响整个显示合成链路，包括视频播放器。自动游戏档案只请求按应用生效的 Android 游戏模式；XZ 的常规触控、动画、Wi-Fi 和电源控制仍属于系统级设置。",
+                    "游戏加速只向当前前台白名单游戏发送按包名的 Android 游戏模式和 ART 指令。全局 Vulkan、SurfaceFlinger、刷新率、温控和后台清理不会由游戏加速触发。触控、动画和 Wi-Fi 开关是独立手动系统设置，启用后会影响其他应用，不属于游戏加速。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = TextSecondary
                 )
             }
         }
 
-        EasyToggleCard(
-            title = "全局高刷 · 持续请求 120Hz",
-            description = "将系统 peak/min 刷新率请求锁定在面板支持的 120Hz 档；没有该档位时使用最接近的可用高刷。它不保证游戏渲染达到 120 FPS，系统与固件仍保留最终控制权。",
-            icon = Icons.Default.Speed,
-            isActive = isGlobalHighRefreshActive,
-            onToggle = onToggleGlobalHighRefresh,
-            tag = "toggle_global_high_refresh",
-            status = if (isGlobalHighRefreshActive) "GLOBAL REQUEST ACTIVE · ${selectedRefreshRate}Hz" else "OFF"
-        )
+        HbCard(contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("全局刷新率锁定已停用", style = MaterialTheme.typography.titleMedium, color = TextPrimary)
+                Text(
+                    "XZ 不再强制修改系统刷新率。屏幕刷新由 Android 与设备固件自行管理，避免干预视频播放器和其他应用。",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = TextSecondary
+                )
+            }
+        }
 
         // Refresh Rate Selector Card
         HbCard(contentPadding = PaddingValues(16.dp)) {

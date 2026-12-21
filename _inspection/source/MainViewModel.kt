@@ -44,7 +44,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     companion object {
         private const val TAG = "MainViewModel"
         const val TOTAL_BOOSTERS = 10
-        const val XZ_MODE_STEPS = 5
+        const val XZ_MODE_STEPS = 1
         private const val PREF_XZ_MODE_ACTIVE = "xz_mode_active"
 
         /** Choices for the level cards (index 0 = off / user's own value). */
@@ -242,17 +242,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         values.count { it }
     }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
-    /** Count the five video-safe modules enabled by the one-tap XZ preset. */
-    val xzActiveModulesCount: StateFlow<Int> = combine(
-        listOf(
-            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
-            _isSustainedPerfActive, _isBatteryThrottleOff
-        )
-    ) { values: Array<Boolean> -> values.count { it } }
-        .stateIn(viewModelScope, SharingStarted.Eagerly, 0)
+    /** XZ one-tap represents one verified package-scoped Game Mode request. */
+    val xzActiveModulesCount: StateFlow<Int> = combine(listOf(_isMasterTurboActive)) { values: Array<Boolean> ->
+        if (values.firstOrNull() == true) 1 else 0
+    }.stateIn(viewModelScope, SharingStarted.Eagerly, 0)
 
     /** Package whose profile is currently applied (so a profile is applied once per session, not per event). */
     @Volatile private var activeProfilePackage: String? = null
+    @Volatile private var xzBoostPackage: String? = null
     @Volatile private var gameModeRequestEpoch: Long = 0L
     private var profileLockedRefresh = false
     private var lastSnapdragonThermalModePackage: String? = null
@@ -307,9 +304,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (visible) {
             _supportedRefreshRates.value = telemetryHub.supportedRefreshRates()
             telemetryHub.acquire("ui", 1000L)
-            if (_isGlobalHighRefreshActive.value && shizukuStatus.value == ShizukuManager.ShizukuStatus.AUTHORIZED) {
-                viewModelScope.launch { ensureGlobalHighRefreshApplied() }
-            }
         } else telemetryHub.release("ui")
     }
 
@@ -321,11 +315,47 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         super.onCleared()
     }
 
+    /** Restore legacy system-wide XZ values once; new XZ mode never changes global settings. */
+    private suspend fun migrateLegacyGlobalXzPreset() {
+        if (modePrefs.getBoolean("xz_game_scope_migration_v1", false)) return
+        val failures = mutableListOf<String>()
+        if (modePrefs.getBoolean(PREF_XZ_MODE_ACTIVE, false)) {
+            suspend fun restore(label: String, action: suspend () -> Result<String>) {
+                action().onFailure { failures += label + "：" + it.message }
+            }
+            restore("恢复原窗口动画") { performanceEngine.restoreWindowAnimationScale() }
+            restore("恢复原触控设置") { performanceEngine.setTouchLatencyBoost(false) }
+            restore("恢复原 Wi-Fi 设置") { performanceEngine.setWifiGamingOptimization(false) }
+            restore("关闭旧版固定性能请求") { performanceEngine.setFixedPerformanceMode(false) }
+            restore("恢复原电池策略") { performanceEngine.setBatteryThrottlingOff(false) }
+            restore("恢复旧版全局渲染设置") { performanceEngine.forceVulkanRenderer(false) }
+            restore("恢复旧版合成设置") { performanceEngine.setSurfaceFlingerLowLatency(false) }
+        }
+        if (modePrefs.getBoolean("global_high_refresh_active", false) || _isGlobalHighRefreshActive.value) {
+            performanceEngine.resetRefreshRate().onFailure { failures += "恢复原屏幕刷新率：" + it.message }
+        }
+        _isGlobalHighRefreshActive.value = false
+        _isMasterTurboActive.value = false
+        xzBoostPackage = null
+        modePrefs.edit()
+            .putBoolean(PREF_XZ_MODE_ACTIVE, false)
+            .putBoolean("global_high_refresh_active", false)
+            .remove("global_high_refresh_previous_hz")
+            .apply()
+        if (failures.isEmpty()) {
+            modePrefs.edit().putBoolean("xz_game_scope_migration_v1", true).apply()
+            _userFeedbackMessage.emit("旧版全局 XZ 设置已迁移恢复；现在的一键加速只作用于前台白名单游戏。")
+        } else {
+            _userFeedbackMessage.emit("旧版全局设置有部分未能恢复，将在下次 Shizuku 授权后重试：" + failures.first())
+        }
+    }
+
     /** Re-reads the real device state each time Shizuku becomes authorized (survives app restarts). */
     private fun syncStateWhenAuthorized() {
         viewModelScope.launch {
             shizukuStatus.collect { status ->
                 if (status == ShizukuManager.ShizukuStatus.AUTHORIZED) {
+                    migrateLegacyGlobalXzPreset()
                     performanceEngine.restoreUnsafeGraphicsOverrides(
                         restoreRefreshRate = !_isGlobalHighRefreshActive.value
                     ).onFailure {
@@ -333,7 +363,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                     syncStateFromDevice()
                     cleanupLegacyDisplayOverride()
-                    if (_isGlobalHighRefreshActive.value) ensureGlobalHighRefreshApplied()
                 }
             }
         }
@@ -401,12 +430,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ).any { it }
         // Keep the master switch distinct from manually enabled individual modules. Pending
         // snapshots count too: some ROMs accept writes but do not publish readable state.
-        val xzWasEnabled = modePrefs.getBoolean(PREF_XZ_MODE_ACTIVE, false)
-        val xzHasPendingChanges = performanceEngine.hasPendingXzModeChanges(includeRefreshRate = !_isGlobalHighRefreshActive.value)
-        _isMasterTurboActive.value = xzWasEnabled && (anyXzModuleActive || xzHasPendingChanges)
-        if (xzWasEnabled && !anyXzModuleActive && !xzHasPendingChanges) {
-            modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
-        }
+        // The XZ master reflects only a live foreground whitelisted game session.
+        _isMasterTurboActive.value = xzBoostPackage != null &&
+            xzBoostPackage == activeProfilePackage &&
+            _installedGames.value.any { it.packageName == xzBoostPackage && it.isOptimized }
         refreshAdvanced()
     }
 
@@ -506,6 +533,11 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
         if (pkg == context.packageName) {
             val previousGamePackage = activeProfilePackage
             if (previousGamePackage != null) {
+                if (xzBoostPackage == previousGamePackage) {
+                    xzBoostPackage = null
+                    _isMasterTurboActive.value = false
+                    modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+                }
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
@@ -523,6 +555,11 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
 
             val previousGamePackage = activeProfilePackage
             if (previousGamePackage != null) {
+                if (xzBoostPackage == previousGamePackage) {
+                    xzBoostPackage = null
+                    _isMasterTurboActive.value = false
+                    modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+                }
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
@@ -539,6 +576,11 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
         } else {
             val previousGamePackage = activeProfilePackage
             if (previousGamePackage != null) {
+                if (xzBoostPackage == previousGamePackage) {
+                    xzBoostPackage = null
+                    _isMasterTurboActive.value = false
+                    modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+                }
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
@@ -574,7 +616,82 @@ performanceEngine.setAndroidGameMode(packageName, targetMode, shouldApply = {
      * Do Not Disturb stays opt-in so calls are never silenced by surprise.
      */
     fun toggleXzMode() = launchBoostTask {
-        if (_isMasterTurboActive.value) restoreEverything() else applyXzModeBundle()
+        val foregroundPackage = telemetryHub.foregroundPackage.value
+        val game = _installedGames.value.firstOrNull {
+            it.packageName == foregroundPackage && it.isOptimized
+        }
+        if (game == null) {
+            _userFeedbackMessage.emit("XZ 游戏专属加速仅对当前前台白名单游戏生效；没有修改任何系统级设置。")
+            return@launchBoostTask
+        }
+        if (activeProfilePackage != game.packageName) {
+            onForegroundChanged(game.packageName)
+        }
+        if (activeProfilePackage != game.packageName) {
+            _userFeedbackMessage.emit("尚未确认当前游戏会话；本次未执行任何性能修改。")
+            return@launchBoostTask
+        }
+        if (_isMasterTurboActive.value && xzBoostPackage == game.packageName) {
+            disableGameScopedXzBoost(game)
+        } else {
+            applyXzModeBundle(game)
+        }
+    }
+
+    private suspend fun applyXzModeBundle(game: GameProfile) {
+        val packageName = game.packageName
+        val requestEpoch = gameModeRequestEpoch
+        val requestedMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
+            Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, "performance")
+        } else {
+            "performance"
+        }
+        performanceEngine.setAndroidGameMode(packageName, requestedMode, shouldApply = {
+            requestEpoch == gameModeRequestEpoch &&
+                activeProfilePackage == packageName &&
+                telemetryHub.foregroundPackage.value == packageName &&
+                _installedGames.value.any { it.packageName == packageName && it.isOptimized }
+        }).onSuccess {
+            xzBoostPackage = packageName
+            _isMasterTurboActive.value = true
+            modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, true).apply()
+            _userFeedbackMessage.emit("XZ 游戏加速已确认：仅对 " + game.appName + " 请求 " + requestedMode + " 模式；没有修改其他应用或全局设置。")
+        }.onFailure {
+            xzBoostPackage = null
+            _isMasterTurboActive.value = false
+            modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+            _userFeedbackMessage.emit("未能启用 " + game.appName + " 的游戏专属模式：" + it.message)
+        }
+    }
+
+    private suspend fun disableGameScopedXzBoost(game: GameProfile) {
+        val packageName = game.packageName
+        val requestEpoch = gameModeRequestEpoch
+        _isSnapdragonProfileActive.value = false
+        modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
+        if (xzBoostPackage == activeProfilePackage) {
+            xzBoostPackage = null
+            _isMasterTurboActive.value = false
+            modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+        }
+        lastSnapdragonThermalMode = null
+        lastSnapdragonThermalModePackage = null
+        lastSnapdragonThermalAttemptPackage = null
+        lastSnapdragonThermalAttemptMode = null
+        lastSnapdragonThermalAttemptAtMs = 0L
+        performanceEngine.resetAndroidGameMode(packageName, shouldReset = {
+            requestEpoch == gameModeRequestEpoch &&
+                activeProfilePackage == packageName &&
+                telemetryHub.foregroundPackage.value == packageName &&
+                _installedGames.value.any { it.packageName == packageName && it.isOptimized }
+        }).onSuccess {
+            xzBoostPackage = null
+            _isMasterTurboActive.value = false
+            modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+            _userFeedbackMessage.emit("已关闭 " + game.appName + " 的 XZ 游戏加速，并恢复其操作前的游戏模式。")
+        }.onFailure {
+            _userFeedbackMessage.emit("关闭 " + game.appName + " 游戏加速时未能确认恢复：" + it.message)
+        }
     }
 
     /** One-tap game boost is strictly package-scoped; the separate XZ master switch remains system-wide. */
@@ -726,7 +843,14 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
     private suspend fun restoreEverything(restoreGlobalHighRefresh: Boolean = false) {
         gameModeRequestEpoch += 1L
 
-        modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, false).apply()
+        modePrefs.edit()
+            .putBoolean(PREF_XZ_MODE_ACTIVE, false)
+            .putBoolean("global_high_refresh_active", false)
+            .remove("global_high_refresh_previous_hz")
+            .apply()
+        xzBoostPackage = null
+        _isMasterTurboActive.value = false
+        _isGlobalHighRefreshActive.value = false
         sessionApplied.clear()
         guardRestoreHz = null
         profileLockedRefresh = false
@@ -1065,51 +1189,24 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
      * The OS, app frame-rate caps and firmware may still override the request; this is not an FPS unlock.
      */
     fun toggleGlobalHighRefresh() = launchBoostTask {
-        if (!_isGlobalHighRefreshActive.value) {
-            val previous = _selectedRefreshRate.value
-            val target = globalHighRefreshTargetHz()
-            try {
-                performanceEngine.lockRefreshRate(target.toFloat()).getOrThrow()
-            } catch (error: Exception) {
-                // Undo a partial peak/min write while keeping the previous user-selected rate.
-                performanceEngine.lockRefreshRate(previous.toFloat())
-                throw error
-            }
-            modePrefs.edit()
-                .putInt("global_high_refresh_previous_hz", previous)
-                .putBoolean("global_high_refresh_active", true)
-                .apply()
-            _selectedRefreshRate.value = target
-            _isGlobalHighRefreshActive.value = true
-            guardRestoreHz = null
-            val description = when {
-                target == 120 -> "120Hz"
-                target > 120 -> "${target}Hz (closest supported mode at/above 120Hz)"
-                else -> "${target}Hz (highest mode reported by this panel)"
-            }
-            _userFeedbackMessage.emit("全局高刷已启用：已持续请求 $description。游戏实际 FPS 仍由应用和系统决定。")
-        } else {
-            val previous = modePrefs.getInt("global_high_refresh_previous_hz", telemetryHub.telemetry.value.refreshRateHz)
-                .takeIf { it in _supportedRefreshRates.value } ?: telemetryHub.telemetry.value.refreshRateHz
-            if (_isMasterTurboActive.value) {
-                performanceEngine.lockRefreshRate(previous.toFloat()).getOrThrow()
-                _selectedRefreshRate.value = previous
-            } else {
-                performanceEngine.resetRefreshRate().getOrThrow()
-                _selectedRefreshRate.value = telemetryHub.telemetry.value.refreshRateHz
-            }
-            _isGlobalHighRefreshActive.value = false
-            modePrefs.edit().putBoolean("global_high_refresh_active", false).remove("global_high_refresh_previous_hz").apply()
-            _userFeedbackMessage.emit("全局高刷已关闭，刷新率控制已恢复。")
-        }
+        performanceEngine.resetRefreshRate().getOrThrow()
+        _isGlobalHighRefreshActive.value = false
+        modePrefs.edit()
+            .putBoolean("global_high_refresh_active", false)
+            .remove("global_high_refresh_previous_hz")
+            .apply()
+        _selectedRefreshRate.value = telemetryHub.telemetry.value.refreshRateHz
+        _userFeedbackMessage.emit("全局刷新率锁定已停用；交由系统自适应管理，避免干预视频和其他应用。")
     }
 
     private suspend fun ensureGlobalHighRefreshApplied() {
-        if (!_isGlobalHighRefreshActive.value) return
-        val target = globalHighRefreshTargetHz()
-        performanceEngine.lockRefreshRate(target.toFloat())
-            .onSuccess { _selectedRefreshRate.value = target }
-            .onFailure { _userFeedbackMessage.emit("全局高刷暂时无法重新应用：${it.message}") }
+        // Compatibility method is restore-only. It never reapplies a global refresh request.
+        if (_isGlobalHighRefreshActive.value) {
+            performanceEngine.resetRefreshRate()
+            _isGlobalHighRefreshActive.value = false
+            modePrefs.edit().putBoolean("global_high_refresh_active", false)
+                .remove("global_high_refresh_previous_hz").apply()
+        }
     }
 
     fun setPrivateDns(hostname: String?) {
@@ -1140,7 +1237,11 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
             }
             _isBusy.value = true
             try {
-                val result = performanceEngine.compileAppSpeedProfile(game.packageName).getOrThrow()
+                val result = performanceEngine.compileAppSpeedProfile(game.packageName) {
+                    _installedGames.value.any { it.packageName == game.packageName && it.isOptimized } &&
+                        activeProfilePackage != game.packageName &&
+                        telemetryHub.foregroundPackage.value != game.packageName
+                }.getOrThrow()
                 val updated = _installedGames.value.map {
                     if (it.packageName == game.packageName) it.copy(isCompiled = true)
                     else it
@@ -1494,28 +1595,23 @@ performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, should
             (gpu == null || gpu <= GUARD_GPU_COOL_C) &&
             (bat == null || bat <= GUARD_BATTERY_COOL_C)
 
-        if (activeProfilePackage == null && !_isGlobalHighRefreshActive.value && (hot || lowBattery) && guardRestoreHz == null && t.refreshRateHz > 60) {
-            val previous = performanceEngine.readRefreshLock() ?: 0
-            performanceEngine.lockRefreshRate(60f).onSuccess {
-                guardRestoreHz = previous
-                _selectedRefreshRate.value = 60
-                _userFeedbackMessage.emit(
-                    if (hot) "设备温度偏高，稳定性保护已将屏幕刷新率限制为 60 Hz。"
-                    else "电量偏低，稳定性保护已将屏幕刷新率限制为 60 Hz。"
-                )
-            }
-        } else if (guardRestoreHz != null && cool && !lowBattery) {
-            releaseRefreshCap()
-        }
+        // Only recover a legacy cap from an older build. Never create a new global refresh override.
+        if (guardRestoreHz != null && cool && !lowBattery) releaseRefreshCap()
 
-        // Observe low RAM during a game, but do not force-stop unrelated apps as a game boost action.
-        val freePct = if (t.ramTotalMb > 0) (t.ramTotalMb - t.ramUsedMb) * 100f / t.ramTotalMb else 100f
         val now = System.currentTimeMillis()
+        if ((hot || lowBattery) && now - lastAutoCleanMs > GUARD_CLEAN_COOLDOWN_MS) {
+            lastAutoCleanMs = now
+            val reason = if (hot) "设备温度偏高" else "电量偏低"
+            _userFeedbackMessage.emit(reason + "；稳定性保护仅监测状态，不修改全局刷新率、不结束其他应用。")
+        }
+        val freePct = if (t.ramTotalMb > 0) {
+            (t.ramTotalMb - t.ramUsedMb) * 100f / t.ramTotalMb
+        } else 100f
         if (activeProfilePackage != null && freePct < GUARD_LOW_RAM_FREE_PCT &&
             now - lastAutoCleanMs > GUARD_CLEAN_COOLDOWN_MS
         ) {
             lastAutoCleanMs = now
-            _userFeedbackMessage.emit("游戏运行期间可用 RAM 约 ${freePct.toInt()}%；为保护其他应用，不自动结束任何后台进程。")
+            _userFeedbackMessage.emit("游戏运行期间可用内存约 " + freePct.toInt() + "%；为保护其他应用，不自动清理或结束后台进程。")
         }
     }
 
@@ -1540,19 +1636,7 @@ performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, should
     }
 
     private suspend fun startGameSession() {
-        val wanted = _sessionAutomation.value
-        if ("dnd" in wanted && !_isGameDndActive.value) {
-            performanceEngine.setGameDnd(true).onSuccess { _isGameDndActive.value = true; sessionApplied += "dnd" }
-        }
-        if ("stayawake" in wanted && "stayawake" !in _advancedActive.value) {
-            performanceEngine.setStayAwakeWhileCharging(true)
-                .onSuccess { _advancedActive.update { it + "stayawake" }; sessionApplied += "stayawake" }
-        }
-        if ("landscape" in wanted && "landscape" !in _advancedActive.value) {
-            performanceEngine.setLandscapeLock(true)
-                .onSuccess { _advancedActive.update { it + "landscape" }; sessionApplied += "landscape" }
-        }
-        if ("clean" in wanted) performanceEngine.killBackgroundApps()
+        _userFeedbackMessage.emit("自动系统级游戏会话动作已停用；游戏优化只使用当前白名单包的游戏模式。")
     }
 
     /** Restores the previous game's package mode and only this session's own switches. */
