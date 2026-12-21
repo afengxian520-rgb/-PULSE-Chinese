@@ -37,48 +37,48 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
     ) {
         GroupLabel("SYSTEM CUSTOMIZATION")
         EasyToggleCard(
-            title = "保留更多后台缓存应用",
-            description = "将缓存应用数量上限从 32 提高到 64，减少游戏和聊天应用重新加载（安卓 12 及以上）。",
+            title = "保留更多后台缓存应用（已锁定）",
+            description = "该设置会改变全系统后台进程管理。XZ 7.3 已锁定此项，避免影响其他应用。",
             icon = Icons.Default.Memory,
             isActive = "cachedprocs" in active,
             onToggle = { viewModel.toggleCachedProcesses() },
             tag = "toggle_cached_processes"
         )
         EasyToggleCard(
-            title = "充电时保持屏幕常亮",
-            description = "接入电源时不自动息屏，适合长时间充电使用。",
+            title = "充电时保持屏幕常亮（已锁定）",
+            description = "该设置会影响所有应用的屏幕行为。XZ 7.3 不再修改系统级常亮设置。",
             icon = Icons.Default.BatteryChargingFull,
             isActive = "stayawake" in active,
             onToggle = { viewModel.toggleStayAwake() },
             tag = "toggle_stay_awake"
         )
         EasyToggleCard(
-            title = "锁定横屏",
-            description = "将屏幕方向锁定为横屏；退出后恢复原来的自动旋转设置。",
+            title = "锁定横屏（已锁定）",
+            description = "强制旋转会影响桌面和视频应用。XZ 7.3 保留恢复能力，不再强制改变系统方向。",
             icon = Icons.Default.ScreenLockLandscape,
             isActive = "landscape" in active,
             onToggle = { viewModel.toggleLandscapeLock() },
             tag = "toggle_landscape_lock"
         )
         EasyToggleCard(
-            title = "减少无线后台扫描",
-            description = "尝试减少蓝牙后台扫描和 Wi-Fi 并行的蜂窝网络活动；设备支持情况不同。",
+            title = "减少无线后台扫描（已锁定）",
+            description = "此设置会改变全局蓝牙和移动网络策略。XZ 7.3 不再写入这些系统设置。",
             icon = Icons.Default.WifiOff,
             isActive = "radio" in active,
             onToggle = { viewModel.toggleRadioQuiet() },
             tag = "toggle_radio_quiet"
         )
         EasyToggleCard(
-            title = "触控位置显示",
-            description = "显示触点和实时 X/Y 坐标，可用于设置自动点击位置。",
+            title = "触控位置显示（已锁定）",
+            description = "系统触点浮层会显示在其他应用上方。XZ 7.3 不再启用全局触控坐标。",
             icon = Icons.Default.TouchApp,
             isActive = "touchoverlay" in active,
             onToggle = { viewModel.toggleTouchOverlay() },
             tag = "toggle_touch_overlay"
         )
         ChoiceCard(
-            title = "屏幕休眠时间",
-            description = "延长长时间不触摸屏幕时的自动休眠时间。",
+            title = "屏幕休眠时间（已锁定）",
+            description = "系统休眠时间会影响所有应用。XZ 7.3 仅保留原设置恢复功能。",
             icon = Icons.Default.Timer,
             options = listOf("Default", "1 min", "5 min", "15 min"),
             selected = levels["timeout"] ?: 0,
@@ -87,40 +87,40 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
 
         GroupLabel("VISUAL TWEAKS")
         EasyToggleCard(
-            title = "强制深色主题",
-            description = "将整个系统切换为深色主题；部分 OLED 屏幕可能降低显示耗电（安卓 10 及以上）。",
+            title = "强制深色主题（已锁定）",
+            description = "系统主题会影响桌面和全部应用。XZ 7.3 不再强制修改系统主题。",
             icon = Icons.Default.DarkMode,
             isActive = "forcedark" in active,
             onToggle = { viewModel.toggleForceDark() },
             tag = "toggle_force_dark"
         )
         EasyToggleCard(
-            title = "夜间护眼模式",
-            description = "降低屏幕蓝光并使用偏暖色调。",
+            title = "夜间护眼模式（已锁定）",
+            description = "护眼显示设置属于系统级偏好。XZ 7.3 只保留恢复旧设置的能力。",
             icon = Icons.Default.NightsStay,
             isActive = "nightlight" in active,
             onToggle = { viewModel.toggleNightLight() },
             tag = "toggle_night_light"
         )
         EasyToggleCard(
-            title = "灰度显示",
-            description = "将屏幕显示为灰度；可能降低部分 OLED 内容显示功耗。",
+            title = "灰度显示（已锁定）",
+            description = "灰度设置会改变整个系统的颜色显示。XZ 7.3 不再启用该全局效果。",
             icon = Icons.Default.FilterBAndW,
             isActive = "grayscale" in active,
             onToggle = { viewModel.toggleGrayscale() },
             tag = "toggle_grayscale"
         )
         ChoiceCard(
-            title = "额外调暗",
-            description = "将屏幕亮度进一步降低（安卓 12 及以上）。",
+            title = "额外调暗（已锁定）",
+            description = "额外调暗会作用于所有应用。XZ 7.3 不再写入全局调暗设置。",
             icon = Icons.Default.BrightnessLow,
             options = listOf("Off", "25%", "50%", "75%"),
             selected = levels["dim"] ?: 0,
             onSelect = { viewModel.setDimLevel(it) }
         )
         ChoiceCard(
-            title = "系统字体大小",
-            description = "调整整个系统的文字缩放比例；较小可显示更多内容，较大更易阅读。",
+            title = "系统字体大小（已锁定）",
+            description = "系统字体比例会影响全部应用布局。XZ 7.3 不再修改全局字体比例。",
             icon = Icons.Default.FormatSize,
             options = listOf("系统默认", "0.85×", "1.15×", "1.3×"),
             selected = levels["font"] ?: 0,
@@ -130,17 +130,22 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
         GroupLabel("稳定性与自动化")
         EasyToggleCard(
             title = "稳定性保护",
-            description = "温度偏高（处理器 55°C / 图形处理器 58°C / 电池 42°C）或电量低于 15% 时，将刷新率限制为 60Hz，状态恢复后自动解除；游戏期间可用内存低于 10% 时会清理缓存后台应用。 " +
-                "",
+            description = "只读监测设备温度、电量和内存；不锁定全局刷新率、不结束后台应用，设备温控由固件管理。",
             icon = Icons.Default.Shield,
             isActive = guardOn,
             onToggle = { viewModel.toggleStabilityGuard() },
             tag = "toggle_stability_guard"
         )
-        SessionCard(
-            selected = session,
-            onToggle = { viewModel.toggleSessionAutomation(it) }
-        )
+        HbCard(contentPadding = PaddingValues(16.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("系统级会话自动化已停用", color = TextPrimary, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "勿扰、强制横屏、屏幕常亮和清理后台都可能影响其他应用。XZ 7.3 不再自动执行这些系统级动作。",
+                    color = TextMuted,
+                    style = MaterialTheme.typography.bodySmall
+                )
+            }
+        }
         ActionTile(
             modifier = Modifier.fillMaxWidth(),
             title = "复制设备报告",

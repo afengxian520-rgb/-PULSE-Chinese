@@ -42,8 +42,8 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
         SectionHeader(title = "更多系统工具", trailing = "5 项工具")
 
         EasyToggleCard(
-            title = "关闭窗口背景模糊",
-            description = "关闭面板和对话框后方的实时背景模糊（安卓 12 及以上）。",
+            title = "全局窗口背景模糊（已锁定）",
+            description = "窗口合成设置会影响所有应用。XZ 7.3 不再修改全局背景模糊。",
             icon = Icons.Default.BlurOff,
             isActive = isBlurDisabled,
             onToggle = { viewModel.toggleWindowBlur() },
@@ -78,7 +78,7 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
             ActionTile(
                 modifier = Modifier.weight(1f),
                 title = "陀螺仪检测",
-                subtitle = "关闭省电模式后测量陀螺仪采样频率。",
+                subtitle = "在当前电源策略下只读测量，不修改省电设置。",
                 icon = Icons.Default.Sensors,
                 tint = Color(0xFFB388FF),
                 onClick = { viewModel.runGyroCheck() },
@@ -87,7 +87,7 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
             ActionTile(
                 modifier = Modifier.weight(1f),
                 title = if (isAutoTapRunning) "停止自动点击" else "自动点击",
-                subtitle = if (isAutoTapRunning) "正在运行，点击 ■ 停止" else "悬浮点击或滑动操作",
+                subtitle = if (isAutoTapRunning) "正在运行，点击 ■ 停止" else "仅当前前台白名单游戏可用",
                 icon = Icons.Default.TouchApp,
                 tint = Color(0xFF00E676),
                 onClick = {
@@ -108,14 +108,11 @@ fun ExtraTweaksSection(viewModel: MainViewModel) {
 
         ActionTile(
             modifier = Modifier.fillMaxWidth(),
-            title = "冻结应用",
-            subtitle = "停用暂时不用的应用；应用数据会保留，可通过恢复功能重新启用。",
+            title = "跨应用冻结（已锁定）",
+            subtitle = "为避免影响其他应用，XZ 7.3 不再冻结或限制普通应用。",
             icon = Icons.Default.AcUnit,
             tint = Color(0xFF40C4FF),
-            onClick = {
-                viewModel.loadUserApps()
-                showFreezeDialog = true
-            }
+            onClick = { /* Locked in strict game-only isolation mode. */ }
         )
     }
 
