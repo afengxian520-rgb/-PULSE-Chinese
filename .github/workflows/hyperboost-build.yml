@@ -300,7 +300,8 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/xz-landscape-assets"
-          base64 --decode assets/xz-landscape-patch.py.gz.b64 | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
+          cat assets/xz-landscape-patch.py.gz.b64.part* > "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64"
+          base64 --decode "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           cat assets/xz-startup-video-landscape.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video-landscape.gz.b64"
           base64 --decode "$RUNNER_TEMP/xz-startup-video-landscape.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-verified.mp4"
           VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/xz-startup-verified.mp4")"
