@@ -87,6 +87,10 @@ class PerformanceEngineRestoreTest {
 
         val results = listOf(
             engine.lockRefreshRate(120f),
+            engine.forceVulkanRenderer(true),
+            engine.setSurfaceFlingerLowLatency(true),
+            engine.setThermalOverride(true),
+            engine.whitelistAppFromDoze("com.example.other"),
             engine.setWindowAnimationScale(0f),
             engine.setTouchLatencyBoost(true),
             engine.setWifiGamingOptimization(true),
