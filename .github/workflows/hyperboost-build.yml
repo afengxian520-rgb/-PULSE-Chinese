@@ -305,11 +305,11 @@ jobs:
           base64 --decode "$RUNNER_TEMP/xz-startup-video-landscape.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-verified.mp4"
           VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/xz-startup-verified.mp4")"
           test "$VIDEO_DIMENSIONS" = "1920x878"
-          printf '%s  %s\n' '7fd10006e3e19fd9571abefb44f49323ae67e3ef7d248b5269de2df2cc4f826f' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
+          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$RUNNER_TEMP/xz-startup-verified.mp4" | sha256sum --check -
           python3 -m py_compile "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           python3 "$RUNNER_TEMP/patch_landscape_game_launcher.py" "$PROJECT_DIR" "$RUNNER_TEMP/xz-startup-verified.mp4"
           test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
-          printf '%s  %s\n' '7fd10006e3e19fd9571abefb44f49323ae67e3ef7d248b5269de2df2cc4f826f' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
 
       - name: Package patched source archive
         shell: bash
@@ -390,7 +390,7 @@ jobs:
           unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
           EMBEDDED_VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/embedded-xz-startup.mp4")"
           test "$EMBEDDED_VIDEO_DIMENSIONS" = "1920x878"
-          printf '%s  %s\n' '7fd10006e3e19fd9571abefb44f49323ae67e3ef7d248b5269de2df2cc4f826f' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
+          printf '%s  %s\n' '9a290f953f19270a74f41750c05abe13fb75dcbd56491262c041ca706708528d' "$RUNNER_TEMP/embedded-xz-startup.mp4" | sha256sum --check -
           mkdir -p "$RUNNER_TEMP/hyperboost-dist"
           cp "$apk" "$RUNNER_TEMP/hyperboost-dist/XZ-Mode-7.3-Landscape-debug.apk"
           cd "$RUNNER_TEMP/hyperboost-dist"
