@@ -1508,7 +1508,7 @@ performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, should
             appendLine("核心优化模块：${activeBoostersCount.value}; advanced: $adv")
         }
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("HyperBoost report", report))
+        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("XZ 模式设备报告", report))
         emitMessage("设备报告已复制到剪贴板。")
     }
 
