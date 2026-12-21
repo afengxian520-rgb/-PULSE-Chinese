@@ -234,13 +234,20 @@ jobs:
           # Export application identity and launcher icon configuration for safe edits.
           for REL in app/src/main/AndroidManifest.xml app/build.gradle.kts app/src/main/res; do
             if [[ -d "$PROJECT_DIR/$REL" ]]; then
-              mkdir -p "_inspection/source/$(dirname "$REL")"
-              cp -R "$PROJECT_DIR/$REL" "_inspection/source/$REL"
+              # Replace the previous export before copying directory contents, avoiding res/res nesting.
+              rm -rf "_inspection/source/$REL"
+              mkdir -p "_inspection/source/$REL"
+              cp -R "$PROJECT_DIR/$REL/." "_inspection/source/$REL/"
             elif [[ -f "$PROJECT_DIR/$REL" ]]; then
               mkdir -p "_inspection/source/$(dirname "$REL")"
               cp "$PROJECT_DIR/$REL" "_inspection/source/$REL"
             fi
           done
+          # Export the complete Compose UI tree for English-string and navigation audits.
+          REL="app/src/main/java/com/hyperboost/engine/ui"
+          rm -rf "_inspection/source/$REL"
+          mkdir -p "_inspection/source/$REL"
+          cp -R "$PROJECT_DIR/$REL/." "_inspection/source/$REL/"
           cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/ui/MainViewModel.kt" _inspection/source/MainViewModel.kt
           cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/ui/Snapdragon7Gen3PerformancePage.kt" _inspection/source/Snapdragon7Gen3PerformancePage.kt
           cp "$PROJECT_DIR/app/src/main/java/com/hyperboost/engine/MainActivity.kt" _inspection/source/MainActivity.kt
