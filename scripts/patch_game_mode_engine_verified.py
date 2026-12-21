@@ -54,7 +54,7 @@ def replace_region(source, start, end, replacement, label):
     return source[:a] + replacement + source[b:]
 
 game_methods = r'''    /** Read supported modes for one package. Read-only and never changes another application. */
-    suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
+    internal suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
         gameModeMutex.withLock {
             val validation = runCatching { requirePackage(packageName) }
             if (validation.isFailure) {
