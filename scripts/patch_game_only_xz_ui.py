@@ -62,15 +62,16 @@ migration = '''    /** Restore legacy system-wide XZ values once; new XZ mode ne
         _isGlobalHighRefreshActive.value = false
         _isMasterTurboActive.value = false
         xzBoostPackage = null
-        modePrefs.edit()
-            .putBoolean(PREF_XZ_MODE_ACTIVE, false)
-            .putBoolean("global_high_refresh_active", false)
-            .remove("global_high_refresh_previous_hz")
-            .apply()
         if (failures.isEmpty()) {
-            modePrefs.edit().putBoolean("xz_game_scope_migration_v1", true).apply()
+            modePrefs.edit()
+                .putBoolean(PREF_XZ_MODE_ACTIVE, false)
+                .putBoolean("global_high_refresh_active", false)
+                .remove("global_high_refresh_previous_hz")
+                .putBoolean("xz_game_scope_migration_v1", true)
+                .apply()
             _userFeedbackMessage.emit("旧版全局 XZ 设置已迁移恢复；现在的一键加速只作用于前台白名单游戏。")
         } else {
+            // Keep the old flags so the next Shizuku authorization retries the remaining restores.
             _userFeedbackMessage.emit("旧版全局设置有部分未能恢复，将在下次 Shizuku 授权后重试：" + failures.first())
         }
     }
@@ -168,6 +169,8 @@ xz_methods = '''    fun toggleXzMode() = launchBoostTask {
 
     private suspend fun disableGameScopedXzBoost(game: GameProfile) {
         val packageName = game.packageName
+        // Invalidate any queued profile/thermal write before the restore is serialized.
+        gameModeRequestEpoch += 1L
         val requestEpoch = gameModeRequestEpoch
         _isSnapdragonProfileActive.value = false
         modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
@@ -199,6 +202,13 @@ vm = replace_region(
     xz_methods,
     "replace XZ toggle"
 )
+
+# Disabling the chip strategy also invalidates pending thermal-mode writes.
+needle_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\\n        _isSnapdragonProfileActive.value = false"
+replacement_disable = "    fun disableSnapdragon7Gen3Profile() = launchBoostTask {\\n        gameModeRequestEpoch += 1L\\n        _isSnapdragonProfileActive.value = false"
+if needle_disable not in vm:
+    raise SystemExit("Snapdragon disable function anchor missing")
+vm = vm.replace(needle_disable, replacement_disable, 1)
 
 vm = vm.replace(
     '''            if (previousGamePackage != null) {
