@@ -40,28 +40,20 @@ vm = replace_region(
     "replace XZ counter"
 )
 
-migration = '''    /** Restore legacy system-wide XZ values once; new XZ mode never changes global settings. */
+migration = '''    /** Restore every system-wide snapshot from prior releases once; new XZ never changes global settings. */
     private suspend fun migrateLegacyGlobalXzPreset() {
         if (modePrefs.getBoolean("xz_game_scope_migration_v1", false)) return
-        val failures = mutableListOf<String>()
-        if (modePrefs.getBoolean(PREF_XZ_MODE_ACTIVE, false)) {
-            suspend fun restore(label: String, action: suspend () -> Result<String>) {
-                action().onFailure { failures += label + "：" + it.message }
-            }
-            restore("恢复原窗口动画") { performanceEngine.restoreWindowAnimationScale() }
-            restore("恢复原触控设置") { performanceEngine.setTouchLatencyBoost(false) }
-            restore("恢复原 Wi-Fi 设置") { performanceEngine.setWifiGamingOptimization(false) }
-            restore("关闭旧版固定性能请求") { performanceEngine.setFixedPerformanceMode(false) }
-            restore("恢复原电池策略") { performanceEngine.setBatteryThrottlingOff(false) }
-            restore("恢复旧版全局渲染设置") { performanceEngine.forceVulkanRenderer(false) }
-            restore("恢复旧版合成设置") { performanceEngine.setSurfaceFlingerLowLatency(false) }
-        }
-        if (modePrefs.getBoolean("global_high_refresh_active", false) || _isGlobalHighRefreshActive.value) {
-            performanceEngine.resetRefreshRate().onFailure { failures += "恢复原屏幕刷新率：" + it.message }
-        }
+
+        // Older releases exposed many independent system-wide toggles. Restore every snapshot,
+        // not just the five-item master preset, so an upgrade cannot leave old effects behind.
+        val failures = performanceEngine.restoreAllDefaults().toMutableList()
+        performanceEngine.restoreUnsafeGraphicsOverrides(restoreRefreshRate = true)
+            .onFailure { failures += "恢复旧版全局图形设置：" + it.message }
+
         _isGlobalHighRefreshActive.value = false
         _isMasterTurboActive.value = false
         xzBoostPackage = null
+
         if (failures.isEmpty()) {
             modePrefs.edit()
                 .putBoolean(PREF_XZ_MODE_ACTIVE, false)
@@ -69,10 +61,10 @@ migration = '''    /** Restore legacy system-wide XZ values once; new XZ mode ne
                 .remove("global_high_refresh_previous_hz")
                 .putBoolean("xz_game_scope_migration_v1", true)
                 .apply()
-            _userFeedbackMessage.emit("旧版全局 XZ 设置已迁移恢复；现在的一键加速只作用于前台白名单游戏。")
+            _userFeedbackMessage.emit("旧版系统级设置已按原始快照恢复；XZ 7.3 现在只对前台白名单游戏生效。")
         } else {
-            // Keep the old flags so the next Shizuku authorization retries the remaining restores.
-            _userFeedbackMessage.emit("旧版全局设置有部分未能恢复，将在下次 Shizuku 授权后重试：" + failures.first())
+            // Keep the marker unset: the next Shizuku authorization retries every remaining restore.
+            _userFeedbackMessage.emit("旧版系统级设置尚未全部恢复；下次 Shizuku 授权时会继续重试：" + failures.first())
         }
     }
 
