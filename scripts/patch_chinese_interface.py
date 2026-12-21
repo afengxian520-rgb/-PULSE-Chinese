@@ -195,10 +195,9 @@ for a,b in {
     s=s.replace(a,b)
 p.write_text(s,encoding="utf-8")
 
-# Use Chinese chipset display name only; hardware matching remains exact.
-p=root/"core/ChipsetProfileDetector.kt"
-s=p.read_text(encoding="utf-8").replace('"Qualcomm Snapdragon 7 Gen 3"','"高通骁龙 7 Gen 3"').replace('"SoC 未知"','"芯片型号未知"')
-p.write_text(s,encoding="utf-8")
+# Keep ChipsetProfileDetector's internal result strings stable for existing code and tests.
+# User-visible Chinese names are mapped only in Snapdragon7Gen3PerformancePage.kt.
+
 
 # On the Snapdragon page, translate the requested Game Mode and only show FPS stats when the
 # telemetry package is a whitelisted game; this prevents attributing app/video FPS to a game.
