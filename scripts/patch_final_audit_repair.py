@@ -262,10 +262,9 @@ for old, new in {
     '"HyperBoost Engine Pro $currentName is the latest version."': '"当前安装的 XZ 模式版本 $currentName 已是最新版本。"',
     '"HyperBoost Engine Pro ${update.version} is available."': '"XZ 模式发现新版本 ${update.version}。"',
     '"Your installed version is no longer supported. Update to continue."': '"当前安装的版本已停止支持，请更新后继续使用。"',
-    "\"To install updates, please enable 'Install unknown apps' for HyperBoost.\"":
-    '"Open this address manually:\\\\n\\\\n$downloadPage"': '"请在浏览器中手动打开以下地址：\\\\n\\\\n$downloadPage"',
+    "\"To install updates, please enable 'Install unknown apps' for HyperBoost.\": "\"要安装更新，请在系统设置中允许 XZ 模式安装未知应用。\"",
     '"Unable to download or verify the update."': '"无法下载或验证更新文件。"',
-    "\"Android's package installer could not be opened (${e.message}). \"":
+    "\"Android's package installer could not be opened (${e.message}). \"": "\"无法打开安卓安装程序（${e.message}）。\"",
     '"Share the APK and install it manually."': '"请分享安装包，并在系统文件管理器中手动安装。"',
     '"The update is in app storage."': '"更新文件仍保存在应用存储空间。"',
     '"Sharing the APK does not install it."': '"分享安装包不会自动完成安装。"',
