@@ -835,6 +835,12 @@ class PerformanceEngine(
             return@withLock Result.success("$packageName 已处于所选游戏模式。")
         }
 
+        if (!shouldApply()) {
+            if (!alreadyTracked) prefs.edit().remove(originalKey).apply()
+            return@withLock Result.failure(IllegalStateException(
+                "游戏前台或白名单状态已变化；已在写入前取消过期请求。"
+            ))
+        }
         val command = shell.execute("cmd game mode $mode $packageName")
             .getOrElse {
                 if (!alreadyTracked) prefs.edit().remove(originalKey).apply()
@@ -878,6 +884,9 @@ class PerformanceEngine(
             ?: return@withLock Result.failure(IllegalStateException("缺少该游戏的原始模式快照；没有擅自猜测恢复值。"))
         if (originalMode !in setOf("standard", "performance", "battery")) {
             return@withLock Result.failure(IllegalStateException("该游戏的原始模式快照无效，未执行恢复。"))
+        }
+        if (!shouldReset()) {
+            return@withLock Result.success("游戏会话已变化；已在恢复写入前取消过期请求。")
         }
         val command = shell.execute("cmd game mode $originalMode $packageName")
             .getOrElse { return@withLock Result.failure(it) }
