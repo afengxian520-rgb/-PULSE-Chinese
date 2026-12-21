@@ -743,8 +743,11 @@ class PerformanceEngine(
      * Set Android Game Mode for one package. Snapshot the current OEM mode before the first
      * override. Serialize all changes so a delayed thermal request cannot overtake an exit restore.
      */
-    suspend fun setAndroidGameMode(packageName: String, mode: String = "performance"): Result<String> =
+    suspend fun setAndroidGameMode(packageName: String, mode: String = "performance", shouldApply: () -> Boolean = { true }): Result<String> =
         gameModeMutex.withLock {
+            if (!shouldApply()) {
+                return@withLock Result.failure(IllegalStateException("游戏会话已结束或应用已退出白名单，已跳过过期模式请求。"))
+            }
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 return@withLock Result.failure(UnsupportedOperationException("安卓游戏模式需要 Android 12 或更新版本"))
             }
@@ -788,8 +791,11 @@ class PerformanceEngine(
         }
 
     /** Restore the exact Game Mode captured before XZ first changed this package. */
-    suspend fun resetAndroidGameMode(packageName: String): Result<String> =
+    suspend fun resetAndroidGameMode(packageName: String, shouldReset: () -> Boolean = { true }): Result<String> =
         gameModeMutex.withLock {
+            if (!shouldReset()) {
+                return@withLock Result.success("游戏已重新进入有效会话，已跳过过期恢复请求。")
+            }
             val validation = runCatching { requirePackage(packageName) }
             if (validation.isFailure) {
                 return@withLock Result.failure(
