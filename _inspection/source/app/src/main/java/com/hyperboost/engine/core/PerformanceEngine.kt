@@ -751,6 +751,21 @@ class PerformanceEngine(
         )
     }
 
+    /** Reset a package's Game Mode to the device/OEM default and stop tracking our override. */
+    suspend fun resetAndroidGameMode(packageName: String): Result<String> = runCatching {
+        requirePackage(packageName)
+    }.fold(
+        onSuccess = {
+            exec(
+                "cmd game reset $packageName",
+                "$packageName 的游戏模式已恢复为系统默认。",
+                "恢复游戏默认模式失败",
+                ShizukuShellExecutor.DEFAULT_TIMEOUT_MS
+            ).onSuccess { untrackPackage("gamemode", packageName) }
+        },
+        onFailure = { Result.failure<String>(it) }
+    )
+
     /** Put a non-essential background package into the restricted standby bucket. */
     suspend fun restrictBackgroundApp(packageName: String): Result<String> = runCatching {
         requirePackage(packageName)

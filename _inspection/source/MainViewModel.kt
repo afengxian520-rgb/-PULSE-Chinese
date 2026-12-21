@@ -1209,19 +1209,26 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
         _installedGames.value = updatedList
         updatedList.find { it.packageName == game.packageName }?.let { updated ->
             gamePrefs.edit().putBoolean("opt/" + updated.packageName, updated.isOptimized).apply()
-            if (!updated.isOptimized && activeProfilePackage == updated.packageName) {
-                activeProfilePackage = null
-                lastSnapdragonThermalModePackage = null
-                lastSnapdragonThermalMode = null
-                lastSnapdragonThermalAttemptPackage = null
-                lastSnapdragonThermalAttemptMode = null
-                lastSnapdragonThermalAttemptAtMs = 0L
-                viewModelScope.launch(Dispatchers.IO) {
-                    performanceEngine.setAndroidGameMode(updated.packageName, "standard")
-                    endGameSession()
+            if (!updated.isOptimized) {
+                val wasActive = activeProfilePackage == updated.packageName
+                if (wasActive) {
+                    activeProfilePackage = null
+                    lastSnapdragonThermalModePackage = null
+                    lastSnapdragonThermalMode = null
+                    lastSnapdragonThermalAttemptPackage = null
+                    lastSnapdragonThermalAttemptMode = null
+                    lastSnapdragonThermalAttemptAtMs = 0L
                 }
-                emitMessage(updated.appName + "已从白名单移除；本次游戏会话已结束。")
-            } else if (updated.isOptimized && telemetryHub.foregroundPackage.value == updated.packageName) {
+                viewModelScope.launch(Dispatchers.IO) {
+                    performanceEngine.resetAndroidGameMode(updated.packageName)
+                        .onFailure {
+                            Log.w(TAG, "Could not reset Game Mode for " + updated.packageName + ": " + it.message)
+                            _userFeedbackMessage.emit("未能恢复" + updated.appName + "的系统默认游戏模式，请检查设备是否支持。")
+                        }
+                    if (wasActive) endGameSession()
+                }
+                emitMessage(updated.appName + "已从白名单移除；该游戏的性能模式正在恢复为系统默认。")
+            } else if (telemetryHub.foregroundPackage.value == updated.packageName) {
                 viewModelScope.launch(Dispatchers.IO) {
                     onForegroundChanged(updated.packageName)
                 }
