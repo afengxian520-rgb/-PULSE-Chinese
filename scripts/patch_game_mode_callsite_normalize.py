@@ -147,5 +147,77 @@ for line_no,line in enumerate(s.splitlines(),1):
 if unguarded:
     raise SystemExit("Unverified Game Mode callsites remain: "+repr(unguarded))
 
+
+# Invalidate queued writes after a foreground transition or Restore All.
+active_field='    @Volatile private var activeProfilePackage: String? = null'
+if "gameModeRequestEpoch" not in s:
+    if active_field not in s:
+        raise SystemExit("Cannot add game-mode generation counter: active package field missing")
+    s=s.replace(active_field, active_field+"\n    @Volatile private var gameModeRequestEpoch: Long = 0L",1)
+
+def insert_epoch_at_function_open(source, function_marker, statement):
+    start=source.index(function_marker)
+    brace=source.index("{",start)
+    look=source[brace:brace+180]
+    if statement in look:
+        return source
+    return source[:brace+1]+"\n        "+statement+"\n"+source[brace+1:]
+
+s=insert_epoch_at_function_open(
+    s,
+    "private suspend fun restoreEverything(",
+    "gameModeRequestEpoch += 1L\n        activeProfilePackage = null"
+)
+s=insert_epoch_at_function_open(
+    s,
+    "private suspend fun onForegroundChanged(pkg: String) {",
+    "if (pkg != activeProfilePackage) gameModeRequestEpoch += 1L"
+)
+s=s.replace(
+    "if (wasActive) {\n                    activeProfilePackage = null",
+    "if (wasActive) {\n                    gameModeRequestEpoch += 1L\n                    activeProfilePackage = null",
+    1
+)
+
+def guard_region_with_epoch(source, begin, end, label):
+    start=source.index(begin)
+    finish=source.index(end,start)
+    region=source[start:finish]
+    call=region.find("performanceEngine.setAndroidGameMode(")
+    if call<0:
+        raise SystemExit(label+": Game Mode call missing")
+    if "val requestEpoch = gameModeRequestEpoch" not in region:
+        region=region[:call]+"val requestEpoch = gameModeRequestEpoch\n"+region[call:]
+    if "requestEpoch == gameModeRequestEpoch" not in region:
+        region=region.replace(
+            "shouldApply = {",
+            "shouldApply = {\n                    requestEpoch == gameModeRequestEpoch &&",
+            1
+        )
+    if "requestEpoch == gameModeRequestEpoch" not in region:
+        raise SystemExit(label+": generation guard could not be inserted")
+    return source[:start]+region+source[finish:]
+
+for args in [
+    ("private fun updateSnapdragonThermalGameMode(thermalStatus: Int?) {","private fun observeForegroundAppChanges()","thermal update"),
+    ("fun activateOneTapBoost() = launchBoostTask {","/** Enables the Snapdragon 7 Gen 3 policy for explicitly whitelisted games only. */","one-tap boost"),
+    ("fun applySnapdragon7Gen3Profile() {","/** Turns the chip policy off and returns the active whitelisted game to its saved mode. */","enable Snapdragon"),
+    ("fun disableSnapdragon7Gen3Profile() = launchBoostTask {","private fun launchBoostTask(block: suspend () -> Unit) {","disable Snapdragon"),
+    ("fun setGameMode(packageName: String, mode: String) {","fun toggleGameOptimization(game: GameProfile) {","manual game mode"),
+    ("private fun applyGameProfile(game: GameProfile) {","fun refreshDisplayConfig() {","automatic game profile"),
+]:
+    s=guard_region_with_epoch(s,*args)
+
+# If the user changes a mode while a command is queued, the newest choice wins.
+needle='''        gamePrefs.edit().putString("mode/$packageName", clean).apply()
+        if (!game.isOptimized) {'''
+replacement='''        gamePrefs.edit().putString("mode/$packageName", clean).apply()
+        gameModeRequestEpoch += 1L
+        if (!game.isOptimized) {'''
+if needle in s:
+    s=s.replace(needle,replacement,1)
+
+vm_path.write_text(s,encoding="utf-8")
+
 vm_path.write_text(s,encoding="utf-8")
 print("All Game Mode write callsites use one explicit shouldApply guard; restores use shouldReset.")
