@@ -35,7 +35,7 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        GroupLabel("SYSTEM CUSTOMIZATION")
+        GroupLabel("系统级功能（已锁定）")
         EasyToggleCard(
             title = "保留更多后台缓存应用（已锁定）",
             description = "该设置会改变全系统后台进程管理。XZ 7.3 已锁定此项，避免影响其他应用。",
@@ -80,12 +80,12 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
             title = "屏幕休眠时间（已锁定）",
             description = "系统休眠时间会影响所有应用。XZ 7.3 仅保留原设置恢复功能。",
             icon = Icons.Default.Timer,
-            options = listOf("Default", "1 min", "5 min", "15 min"),
+            options = listOf("系统默认", "1 分钟", "5 分钟", "15 分钟"),
             selected = levels["timeout"] ?: 0,
             onSelect = { viewModel.setTimeoutLevel(it) }
         )
 
-        GroupLabel("VISUAL TWEAKS")
+        GroupLabel("显示偏好（已锁定）")
         EasyToggleCard(
             title = "强制深色主题（已锁定）",
             description = "系统主题会影响桌面和全部应用。XZ 7.3 不再强制修改系统主题。",
@@ -114,7 +114,7 @@ fun AdvancedTweaksSection(viewModel: MainViewModel) {
             title = "额外调暗（已锁定）",
             description = "额外调暗会作用于所有应用。XZ 7.3 不再写入全局调暗设置。",
             icon = Icons.Default.BrightnessLow,
-            options = listOf("Off", "25%", "50%", "75%"),
+            options = listOf("关闭", "25%", "50%", "75%"),
             selected = levels["dim"] ?: 0,
             onSelect = { viewModel.setDimLevel(it) }
         )

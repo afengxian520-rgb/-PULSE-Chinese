@@ -743,15 +743,10 @@ class PerformanceEngine(
     }
 
     /** Whitelist an active game from Doze throttling. */
-    suspend fun whitelistAppFromDoze(packageName: String): Result<String> = runCatching {
-        requirePackage(packageName)
-    }.fold(
-        onSuccess = {
-            trackPackage("doze", packageName)
-            exec("dumpsys deviceidle whitelist +$packageName", "$packageName exempt from battery throttling.", "Failed to whitelist")
-        },
-        onFailure = { Result.failure<String>(it) }
-    )
+    suspend fun whitelistAppFromDoze(packageName: String): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不更改应用待机白名单；游戏优化只使用 Android Game Mode。"
+        ))
 
     /** Read supported modes for one package. Read-only and never changes another application. */
     internal suspend fun readAndroidGameModes(packageName: String): Result<GameModeInfo> =
