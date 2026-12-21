@@ -15,6 +15,7 @@ on:
       - 'scripts/patch_snapdragon_thermal_retry.py'
       - 'scripts/patch_art_compile_verify.py'
       - 'scripts/patch_snapdragon_telemetry_scope.py'
+      - 'scripts/patch_game_mode_reset.py'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -162,6 +163,14 @@ jobs:
         run: |
           set -euo pipefail
           python3 scripts/patch_snapdragon_telemetry_scope.py "$PROJECT_DIR"
+
+      - name: Restore game mode when removing whitelist permission
+        shell: bash
+        env:
+          PROJECT_DIR: ${{ steps.extract.outputs.project_dir }}
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_game_mode_reset.py "$PROJECT_DIR"
 
       - name: Package patched source archive
         shell: bash
