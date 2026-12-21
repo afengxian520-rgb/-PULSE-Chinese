@@ -326,7 +326,7 @@ s = s.replace(
 storageStart = "    suspend fun runStorageMaintenance(): Result<String> = runAll("
 storageEnd = "    // ------------------------------------------------------------------------------------------\n    // Per-app tuning"
 if storageStart in s:
-    s = replace_region(
+    s = region(
         s,
         storageStart,
         storageEnd,
