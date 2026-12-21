@@ -464,6 +464,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lastSnapdragonThermalAttemptAtMs = now
 
         viewModelScope.launch(Dispatchers.IO) {
+            // A thermal sample may be queued as the user exits or removes this game from the whitelist.
+            // Re-check the live session immediately before issuing the package-scoped command.
+            if (activeProfilePackage != packageName || !_isSnapdragonProfileActive.value ||
+                !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
+            ) return@launch
             performanceEngine.setAndroidGameMode(packageName, targetMode)
                 .onSuccess {
                     lastSnapdragonThermalModePackage = packageName
@@ -1198,6 +1203,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         if (activeProfilePackage == packageName) {
             viewModelScope.launch(Dispatchers.IO) {
+                if (activeProfilePackage != packageName ||
+                    !_installedGames.value.any { it.packageName == packageName && it.isOptimized }
+                ) return@launch
                 performanceEngine.setAndroidGameMode(packageName, clean)
                     .onSuccess {
                         if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
@@ -1251,9 +1259,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun applyGameProfile(game: GameProfile) {
         viewModelScope.launch {
             val results = mutableListOf<String>()
-            // Android Game Mode and the doze allowlist below are scoped to this game package.
+            // Android Game Mode requests are scoped to this game package; Doze standby allowlisting is intentionally excluded.
             // No global renderer or display refresh setting is changed for a game session.
-            if (!game.isOptimized) return@launch
+            if (!game.isOptimized || activeProfilePackage != game.packageName) return@launch
             val requestedGameMode = if (_isSnapdragonProfileActive.value && isSnapdragon7Gen3) {
                 Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
             } else game.gameMode
@@ -1308,8 +1316,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         icon = pm.getApplicationIcon(app),
                         targetRefreshRate = target,
                         forceVulkan = false,
-                        // Remembered per game; new games default to auto-boost on.
-                        // Strict opt-in whitelist: newly discovered games are OFF by default.
+                        // Saved per game; newly discovered games remain OFF until the user explicitly opts in.
                         isOptimized = gamePrefs.getBoolean("opt/${app.packageName}", false),
                         isCompiled = gamePrefs.getBoolean("compiled/${app.packageName}", false),
                         gameMode = gamePrefs.getString("mode/${app.packageName}", "performance")
