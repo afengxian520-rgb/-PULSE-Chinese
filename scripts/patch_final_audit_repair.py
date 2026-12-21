@@ -240,8 +240,8 @@ elif new not in s:
     raise SystemExit("Could not locate compileGameShaders block")
 for old, new in {
     "\"$label couldn't be enabled. Your phone may not support this feature, or Android may be blocking it. Check the required permission or Shizuku connection, then try again.\"":
-    "\"$label暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。\"",
-    '"$label error: ${e.message}"': '"$label执行失败：${e.message}"',
+    "\"${label}暂时无法启用。设备可能不支持此功能，或安卓系统限制了该操作。请检查所需权限和 Shizuku 连接状态后重试。\"",
+    '"$label error: ${e.message}"': '"${label}执行失败：${e.message}"',
     '"Freeze error: ${e.message}"': '"冻结应用失败：${e.message}"',
     '"Background limit error: ${e.message}"': '"后台限制设置失败：${e.message}"',
     '"Auto tap needs Shizuku. Start it and allow Hyperboost first."': '"自动点击需要 Shizuku，请先启动 Shizuku 并授权 XZ 模式。"',
