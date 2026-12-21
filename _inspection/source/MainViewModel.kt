@@ -256,6 +256,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private var profileLockedRefresh = false
     private var lastSnapdragonThermalModePackage: String? = null
     private var lastSnapdragonThermalMode: String? = null
+    private var lastSnapdragonThermalAttemptPackage: String? = null
+    private var lastSnapdragonThermalAttemptMode: String? = null
+    private var lastSnapdragonThermalAttemptAtMs: Long = 0L
 
     private val knownGamePrefixes = listOf(
         "com.tencent.ig", "com.pubg", "com.activision.callofduty", "com.garena.game", "com.miHoYo",
@@ -444,14 +447,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun updateSnapdragonThermalGameMode(thermalStatus: Int?) {
         val packageName = activeProfilePackage ?: return
         if (!isSnapdragon7Gen3 || !_isSnapdragonProfileActive.value) return
-        val preferredMode = _installedGames.value.firstOrNull { it.packageName == packageName }?.gameMode ?: "performance"
-        val targetMode = Snapdragon7Gen3Policy.recommendedGameMode(thermalStatus, preferredMode)
+        val game = _installedGames.value.firstOrNull {
+            it.packageName == packageName && it.isOptimized
+        } ?: return
+        val targetMode = Snapdragon7Gen3Policy.recommendedGameMode(thermalStatus, game.gameMode)
         if (lastSnapdragonThermalModePackage == packageName && lastSnapdragonThermalMode == targetMode) return
-        lastSnapdragonThermalModePackage = packageName
-        lastSnapdragonThermalMode = targetMode
+
+        // OEM rejection is not cached as success. Retry at most once per 30s for the same state.
+        val now = System.currentTimeMillis()
+        if (lastSnapdragonThermalAttemptPackage == packageName &&
+            lastSnapdragonThermalAttemptMode == targetMode &&
+            now - lastSnapdragonThermalAttemptAtMs < 30_000L
+        ) return
+        lastSnapdragonThermalAttemptPackage = packageName
+        lastSnapdragonThermalAttemptMode = targetMode
+        lastSnapdragonThermalAttemptAtMs = now
+
         viewModelScope.launch(Dispatchers.IO) {
             performanceEngine.setAndroidGameMode(packageName, targetMode)
-                .onFailure { Log.w(TAG, "Thermal-aware game mode update failed for $packageName: ${it.message}") }
+                .onSuccess {
+                    lastSnapdragonThermalModePackage = packageName
+                    lastSnapdragonThermalMode = targetMode
+                    _userFeedbackMessage.emit("温控策略已为白名单游戏请求${targetMode}模式。")
+                }
+                .onFailure {
+                    Log.w(TAG, "Thermal-aware game mode update failed for $packageName: ${it.message}")
+                    _userFeedbackMessage.emit("系统未接受该游戏的温控模式请求；不会修改其他应用或全局设置。")
+                }
         }
     }
 
@@ -473,6 +495,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
+                lastSnapdragonThermalAttemptPackage = null
+                lastSnapdragonThermalAttemptMode = null
+                lastSnapdragonThermalAttemptAtMs = 0L
                 endGameSession()
             }
             return
@@ -486,6 +511,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
+                lastSnapdragonThermalAttemptPackage = null
+                lastSnapdragonThermalAttemptMode = null
+                lastSnapdragonThermalAttemptAtMs = 0L
                 endGameSession()
             }
             activeProfilePackage = pkg
@@ -498,6 +526,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeProfilePackage = null
             lastSnapdragonThermalModePackage = null
             lastSnapdragonThermalMode = null
+                lastSnapdragonThermalAttemptPackage = null
+                lastSnapdragonThermalAttemptMode = null
+                lastSnapdragonThermalAttemptAtMs = 0L
             if (profileLockedRefresh) {
                 profileLockedRefresh = false
                 if (!_isMasterTurboActive.value && !_isGlobalHighRefreshActive.value) {
@@ -575,6 +606,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isSnapdragonProfileActive.value = false
         modePrefs.edit().putBoolean("snapdragon_7_gen_3_profile_active", false).apply()
         lastSnapdragonThermalMode = null
+                lastSnapdragonThermalAttemptPackage = null
+                lastSnapdragonThermalAttemptMode = null
+                lastSnapdragonThermalAttemptAtMs = 0L
         val active = _installedGames.value.firstOrNull { it.packageName == activeProfilePackage }
         if (active != null) {
             performanceEngine.setAndroidGameMode(active.packageName, active.gameMode)
@@ -1179,6 +1213,9 @@ performanceEngine.setAndroidGameMode(game.packageName, game.gameMode)
                 activeProfilePackage = null
                 lastSnapdragonThermalModePackage = null
                 lastSnapdragonThermalMode = null
+                lastSnapdragonThermalAttemptPackage = null
+                lastSnapdragonThermalAttemptMode = null
+                lastSnapdragonThermalAttemptAtMs = 0L
                 viewModelScope.launch(Dispatchers.IO) {
                     performanceEngine.setAndroidGameMode(updated.packageName, "standard")
                     endGameSession()
