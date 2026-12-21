@@ -1,6 +1,6 @@
 <resources>
     <string name="app_name">XZ 模式</string>
-    <string name="app_full_title">XZ 模式</string>
+    <string name="app_full_title">XZ 模式 7.3</string>
     <string name="quick_settings_tile_label">XZ 模式</string>
     <string name="accessibility_service_name">XZ 模式游戏检测服务</string>
     <string name="accessibility_service_description">可选的辅助功能服务，用于识别当前前台游戏并应用已保存的游戏档案。自动点击功能使用 Shizuku，不依赖此服务。</string>

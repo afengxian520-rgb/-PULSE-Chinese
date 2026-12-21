@@ -23,8 +23,8 @@ android {
     minSdk = 26
     targetSdk = 36
     // CI passes these from the git tag (see .github/workflows/release.yml); local builds use the defaults.
-    versionCode = System.getenv("VERSION_CODE")?.toIntOrNull() ?: 100048
-    versionName = System.getenv("VERSION_NAME") ?: "1.8.4"
+    versionCode = maxOf(System.getenv("VERSION_CODE")?.toIntOrNull() ?: 100073, 100073)
+    versionName = "7.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 

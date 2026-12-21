@@ -315,21 +315,11 @@ class PerformanceEngine(
         exec("wm density reset", "显示密度已恢复为系统默认值。", "恢复显示密度失败")
             .onSuccess { markApplied("display", false) }
 
-    /** Lock screen refresh rate (e.g. 60 / 90 / 120 / 144 Hz). */
-    suspend fun lockRefreshRate(hz: Float): Result<String> = runCatching {
-        val hzInt = hz.toInt()
-        require(hzInt in 24..240) { "Unsupported refresh rate $hzInt" }
-        hzInt
-    }.fold(
-        onSuccess = { hzInt ->
-            runAll(
-                "Refresh rate locked to ${hzInt}Hz",
-                { putSetting("system", "peak_refresh_rate", hzInt.toString()) },
-                { putSetting("system", "min_refresh_rate", hzInt.toString()) }
-            )
-        },
-        onFailure = { Result.failure<String>(it) }
-    )
+    /** Global refresh-rate writes are disabled in strict game-only isolation mode. */
+    suspend fun lockRefreshRate(hz: Float): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：禁止修改全局刷新率；请由 Android 与设备固件自行管理。"
+        ))
 
     /** Restore the user's original (usually dynamic) refresh-rate behaviour. */
     suspend fun resetRefreshRate(): Result<String> = runAll(
@@ -412,17 +402,11 @@ class PerformanceEngine(
     // Input / UI responsiveness
     // ------------------------------------------------------------------------------------------
 
-    /** Window / transition / animator scales (0.0 = instant, 1.0 = default). */
-    suspend fun setWindowAnimationScale(scale: Float): Result<String> {
-        if (scale < 0f || scale > 10f) return Result.failure(IllegalArgumentException("Bad animation scale"))
-        val okMsg = if (scale == 0f) "窗口动画已关闭。" else "Animation speed set to ${scale}x."
-        return runAll(
-            okMsg,
-            { putSetting("global", "window_animation_scale", scale.toString()) },
-            { putSetting("global", "transition_animation_scale", scale.toString()) },
-            { putSetting("global", "animator_duration_scale", scale.toString()) }
-        ).onSuccess { markApplied("anim", scale == 0f) }
-    }
+    /** Global animation scaling is locked in game-only mode; the restore path remains available. */
+    suspend fun setWindowAnimationScale(scale: Float): Result<String> =
+        Result.failure(UnsupportedOperationException(
+            "为避免影响视频播放器和其他应用，已锁定全局窗口动画设置。"
+        ))
 
     /** Restore the user's own animation scales. */
     suspend fun restoreWindowAnimationScale(): Result<String> = runAll(
@@ -437,6 +421,11 @@ class PerformanceEngine(
      * Long-press timing and undocumented debounce properties are left unchanged.
      */
     suspend fun setTouchLatencyBoost(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再写入系统级触控设置。"
+            ))
+        }
         if (enable) {
             // Do not alter long-press timing or undocumented debounce properties globally.
             // Those can change normal interaction without a reliable frame-time benefit.
@@ -475,6 +464,11 @@ class PerformanceEngine(
 
     /** Disable Wi-Fi power-save sleeping and turn on the framework's Wi-Fi low-latency mode. */
     suspend fun setWifiGamingOptimization(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再修改全局 Wi-Fi 省电或低延迟设置。"
+            ))
+        }
         if (enable) {
             val primary = putSetting("global", "wifi_suspend_optimizations_enabled", "0")
             soft { putSetting("global", "wifi_scan_always_enabled", "0") }
@@ -522,6 +516,11 @@ class PerformanceEngine(
 
     /** Private DNS hostname for lower-latency lookups (null/blank = turn Private DNS off). */
     suspend fun setPrivateDns(hostname: String?): Result<String> {
+        if (!hostname.isNullOrBlank()) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不允许修改影响所有应用的私人 DNS。"
+            ))
+        }
         if (hostname.isNullOrBlank()) {
             return runAll(
                 "私人 DNS 已恢复为系统默认设置。",
@@ -548,6 +547,11 @@ class PerformanceEngine(
      * protection remains enabled. Android 11+.
      */
     suspend fun setFixedPerformanceMode(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不允许开启系统级固定性能模式；设备调度与温控由固件管理。"
+            ))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return Result.failure(UnsupportedOperationException("Fixed Performance Mode needs Android 11+"))
         }
@@ -611,6 +615,11 @@ class PerformanceEngine(
     /** Silence notifications / heads-up popups while gaming (priority-only Do Not Disturb). */
     suspend fun setGameDnd(enable: Boolean): Result<String> {
         if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：游戏优化不会修改系统级通知勿扰状态。"
+            ))
+        }
+        if (enable) {
             if (!wasApplied("dnd")) {
                 // remember what the user had (0 = off, 1 = priority, 2 = total silence, 3 = alarms only)
                 val orig = readOut("settings get global zen_mode")?.toIntOrNull() ?: 0
@@ -641,6 +650,11 @@ class PerformanceEngine(
      * random game / emulator crashes. Lift that limit and stop the monitor.
      */
     suspend fun setPhantomProcessProtection(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不修改影响所有应用的后台进程限制。"
+            ))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return Result.failure(UnsupportedOperationException("Phantom-process limit only exists on Android 12+"))
         }
@@ -656,24 +670,30 @@ class PerformanceEngine(
     }
 
     /** Toggle Battery Saver and Adaptive Battery policies; this does not set CPU frequency limits. */
-    suspend fun setBatteryThrottlingOff(enable: Boolean): Result<String> =
-        (if (enable) runAll(
-            "省电模式与自适应电池限制已关闭并验证。",
-            { putSetting("global", "low_power", "0") },
-            { putSetting("global", "adaptive_battery_management_enabled", "0") }
-        ) else runAll(
+    suspend fun setBatteryThrottlingOff(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再修改系统级省电策略。"
+            ))
+        }
+        return runAll(
             "电池管理设置已恢复。",
             { restoreSetting("global", "low_power") },
             { restoreSetting("global", "adaptive_battery_management_enabled") }
-        )).onSuccess { markApplied("battery", enable) }
+        ).onSuccess { markApplied("battery", false) }
+    }
 
     /** Kill all cached background processes to free RAM (foreground app is untouched). */
     suspend fun killBackgroundApps(): Result<String> =
-        exec("am kill-all", "系统已请求清理缓存后台进程。", "清理后台应用失败")
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不会结束或清理其他应用的后台进程。"
+        ))
 
     /** Trim cached app data. */
     suspend fun trimSystemCaches(): Result<String> =
-        exec("pm trim-caches 5000000000", "系统应用缓存整理命令已完成。", "整理系统缓存失败", 120_000L)
+        Result.failure(UnsupportedOperationException(
+            "已启用游戏隔离保护：不会对所有应用执行全局缓存整理。"
+        ))
 
     /** Run the idle-maintenance job now: fstrim + background dexopt for faster storage and app starts. */
     suspend fun runStorageMaintenance(): Result<String> = runAll(
@@ -889,6 +909,9 @@ class PerformanceEngine(
 
     /** Put a non-essential background package into the restricted standby bucket. */
     suspend fun restrictBackgroundApp(packageName: String): Result<String> = runCatching {
+        throw UnsupportedOperationException(
+            "已启用游戏隔离保护：不限制其他应用的后台运行策略。"
+        )
         requirePackage(packageName)
         require(!isProtected(packageName)) { "Protected apps can't be restricted." }
         require(!isSystemApp(packageName)) { "Only user-installed apps can be restricted." }
@@ -961,6 +984,11 @@ class PerformanceEngine(
 
     /** Android 11+ cached-app freezer. More aggressive freezing can keep memory free during games. */
     suspend fun setCachedAppsFreezer(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再启用系统级缓存应用冻结。"
+            ))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return Result.failure(UnsupportedOperationException("Cached-app freezer needs Android 11+"))
         }
@@ -1086,6 +1114,11 @@ class PerformanceEngine(
      * Verified by reading the disabled-package list back.
      */
     suspend fun setPackageFrozen(packageName: String, frozen: Boolean): Result<String> = runCatching {
+        if (frozen) {
+            throw UnsupportedOperationException(
+                "已启用游戏隔离保护：不允许冻结普通应用；可使用恢复功能解冻旧记录。"
+            )
+        }
         requirePackage(packageName)
         if (frozen && isProtected(packageName)) {
             throw IllegalArgumentException("$packageName is a protected system app and can't be frozen")
@@ -1133,6 +1166,11 @@ class PerformanceEngine(
 
     /** Keeps up to 64 apps cached in RAM instead of 32. Android 12+. */
     suspend fun setCachedProcessLimit(enable: Boolean): Result<String> {
+        if (enable) {
+            return Result.failure(UnsupportedOperationException(
+                "已启用游戏隔离保护：不再修改全局后台进程上限。"
+            ))
+        }
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
             return Result.failure(UnsupportedOperationException("Cached-app limit needs Android 12+"))
         }

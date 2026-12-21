@@ -790,43 +790,6 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
         }
     }
 
-    /** Applies the five-module video-safe XZ preset and verifies what the device exposes. */
-    private suspend fun applyXzModeBundle() {
-        modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, true).apply()
-        _isMasterTurboActive.value = true
-        val failures = mutableListOf<String>()
-        suspend fun step(flow: MutableStateFlow<Boolean>, label: String, block: suspend () -> Result<String>) {
-            val result = block()
-            if (result.isSuccess) flow.value = true
-            else failures += "$label: ${result.exceptionOrNull()?.message}"
-        }
-
-        // Vulkan renderer forcing and SurfaceFlinger unsignaled-buffer latching are deliberately
-        // excluded from one-tap mode; keep them as explicit manual/advanced controls only.
-        step(_isZeroAnimationActive, "Animations") { performanceEngine.setWindowAnimationScale(0f) }
-        step(_isTouchBoostActive, "Touch") { performanceEngine.setTouchLatencyBoost(true) }
-        step(_isWifiGamingActive, "Wi-Fi") { performanceEngine.setWifiGamingOptimization(true) }
-        step(_isSustainedPerfActive, "Fixed performance") { performanceEngine.setFixedPerformanceMode(true) }
-        // Battery Saver is an Android power preference, not a thermal-limit override.
-        step(_isBatteryThrottleOff, "Battery Saver") { performanceEngine.setBatteryThrottlingOff(true) }
-        // Preserve the system's adaptive refresh-rate policy in one-tap mode.
-        // Global high refresh remains an independent, explicit user preference.
-
-        // Never kill user apps or raise phantom-process limits as a default side effect.
-        syncStateFromDevice()
-        val verified = listOf(
-            _isZeroAnimationActive, _isTouchBoostActive, _isWifiGamingActive,
-            _isSustainedPerfActive, _isBatteryThrottleOff
-        ).count { it.value }
-        val pendingRestore = performanceEngine.hasPendingXzModeChanges(includeRefreshRate = !_isGlobalHighRefreshActive.value)
-        val xzRemainsActive = verified > 0 || pendingRestore
-        _isMasterTurboActive.value = xzRemainsActive
-        modePrefs.edit().putBoolean(PREF_XZ_MODE_ACTIVE, xzRemainsActive).apply()
-        val note = failures.firstOrNull()?.let { " (${failures.size} skipped — ${it.take(90)})" } ?: ""
-        val restoreNote = if (verified == 0 && pendingRestore) "；部分状态无法回读，仍可通过关闭 XZ 恢复" else ""
-        _userFeedbackMessage.emit("⚡ XZ 模式：$verified/$XZ_MODE_STEPS 个模块已验证$note$restoreNote")
-    }
-
     /** Compatibility alias for the original action name. New UI code calls [toggleXzMode]. */
     @Deprecated("Use toggleXzMode()")
     fun toggleMasterTurbo() = toggleXzMode()
@@ -868,14 +831,6 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
         // Undo every setting changed by HyperBoost, while firmware thermal protection stays active.
         if (AutoTapService.isRunning.value) stopAutoTap()
         val problems = performanceEngine.restoreAllDefaults().toMutableList()
-        // Turning XZ off must not silently turn off the separate global high-refresh preference.
-        if (_isGlobalHighRefreshActive.value) {
-            val target = globalHighRefreshTargetHz()
-            performanceEngine.lockRefreshRate(target.toFloat())
-                .onSuccess { _selectedRefreshRate.value = target }
-                .onFailure { problems += "重新应用全局高刷新率失败：${it.message}" }
-        }
-
         // Show the REAL state after restoring (not an assumption), so the switches never lie.
         val synced = performanceEngine.readState().onSuccess { applyEngineState(it) }.isSuccess
         if (!synced) {
@@ -1161,31 +1116,7 @@ performanceEngine.setAndroidGameMode(active.packageName, active.gameMode, should
     }
 
     fun setRefreshRate(hz: Int) {
-        if (_isGlobalHighRefreshActive.value) {
-            emitMessage("全局高刷已开启；请先关闭全局高刷，再手动选择刷新率。")
-            return
-        }
-        if (hz !in _supportedRefreshRates.value) {
-            emitMessage("设备未报告支持 ${hz}Hz，未应用该刷新率。")
-            return
-        }
-        viewModelScope.launch {
-            _isBusy.value = true
-            val previous = _selectedRefreshRate.value
-            try {
-                val res = performanceEngine.lockRefreshRate(hz.toFloat()).getOrThrow()
-                _selectedRefreshRate.value = hz
-                _userFeedbackMessage.emit(res)
-                reconcileEngineState()
-            } catch (e: Exception) {
-                // A ROM may accept peak_refresh_rate but reject min_refresh_rate. Roll back the
-                // partial pair to the previously selected supported mode.
-                performanceEngine.lockRefreshRate(previous.toFloat())
-                _userFeedbackMessage.emit("刷新率设置失败：${e.message}")
-            } finally {
-                _isBusy.value = false
-            }
-        }
+        emitMessage("全局刷新率设置已锁定为系统自适应；游戏加速不会修改其他应用的显示设置。")
     }
 
     /**
@@ -1620,12 +1551,13 @@ performanceEngine.setAndroidGameMode(game.packageName, requestedGameMode, should
     }
 
     private suspend fun releaseRefreshCap() {
-        val hz = guardRestoreHz ?: return
-        val r = if (hz > 0) performanceEngine.lockRefreshRate(hz.toFloat()) else performanceEngine.resetRefreshRate()
-        if (r.isSuccess) {
+        val result = performanceEngine.resetRefreshRate()
+        if (result.isSuccess) {
             guardRestoreHz = null
-            _selectedRefreshRate.value = if (hz > 0) hz else telemetryHub.telemetry.value.refreshRateHz
-            _userFeedbackMessage.emit("设备温度已恢复正常，稳定性保护已解除刷新率限制。")
+            _selectedRefreshRate.value = telemetryHub.telemetry.value.refreshRateHz
+            _userFeedbackMessage.emit("已恢复系统原有的自适应刷新率设置。")
+        } else {
+            _userFeedbackMessage.emit("恢复系统原有刷新率设置失败：" + result.exceptionOrNull()?.message)
         }
     }
 

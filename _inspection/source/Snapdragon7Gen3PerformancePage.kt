@@ -105,7 +105,7 @@ fun Snapdragon7Gen3PerformancePage(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    "GAME ONLY · 游戏白名单隔离",
+                    "仅游戏生效 · 白名单隔离",
                     color = NeonGreen,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Bold,
@@ -115,7 +115,7 @@ fun Snapdragon7Gen3PerformancePage(
                     androidx.compose.material3.Icon(Icons.Default.Memory, contentDescription = null, tint = NeonCyan)
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f)) {
-                        Text("骁龙 7 Gen 3 专属性能中心", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
+                        Text("骁龙 7 Gen 3 · 7.3 性能中心", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 19.sp)
                         Text(if (isSupported) "$displayChipsetName · 芯片型号识别成功" else "当前设备：$displayChipsetName · 未匹配支持的芯片型号", color = TextMuted, fontSize = 11.sp)
                     }
                 }
@@ -170,7 +170,7 @@ fun Snapdragon7Gen3PerformancePage(
                 }
                 Text("帧率：${frameFps?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  帧时间：${frameTime?.let { "%.2f 毫秒".format(it) } ?: "--"}", color = TextPrimary)
                 Text("1%低帧率：${onePercentLow?.let { "%.1f 帧/秒".format(it) } ?: "--"}  ·  卡顿率：${jank?.let { "%.1f%%".format(it) } ?: "--"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                Text("整机处理器频率实测：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                Text("整机处理器频率：${telemetry.cpuFrequencySummary ?: "系统未开放读取"}", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                 Text(
                     if (measuredGameWhitelisted) "已识别白名单游戏的帧率数据"
                     else "当前没有可归属到白名单游戏的帧率数据；不会用其他应用或视频的帧率冒充游戏数据。",
