@@ -1976,7 +1976,7 @@ fun CrosshairConfigDialog(
 
                 // Size Slider
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Reticle Size: ${selectedSize}dp", fontSize = 12.sp, color = TextMuted)
+                    Text("准星大小：${selectedSize} dp", fontSize = 12.sp, color = TextMuted)
                     Slider(
                         value = selectedSize.toFloat(),
                         onValueChange = { selectedSize = it.toInt() },
@@ -1987,7 +1987,7 @@ fun CrosshairConfigDialog(
 
                 // Stroke Slider
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text("Stroke Thickness: ${selectedStroke}dp", fontSize = 12.sp, color = TextMuted)
+                    Text("线条粗细：${selectedStroke} dp", fontSize = 12.sp, color = TextMuted)
                     Slider(
                         value = selectedStroke.toFloat(),
                         onValueChange = { selectedStroke = it.toInt() },

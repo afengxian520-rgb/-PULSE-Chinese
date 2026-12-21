@@ -619,7 +619,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (game != null) {
                 val mode = Snapdragon7Gen3Policy.recommendedGameMode(_telemetryState.value.thermalStatus, game.gameMode)
-                performanceEngine.setAndroidGameMode(game.packageName, mode)
+                performanceEngine.setAndroidGameMode(game.packageName, mode) {
+                    _isSnapdragonProfileActive.value &&
+                        telemetryHub.foregroundPackage.value == game.packageName &&
+                        _installedGames.value.any { it.packageName == game.packageName && it.isOptimized }
+                }
                     .onSuccess { _userFeedbackMessage.emit("${game.appName}：已应用该游戏专属 $mode 模式。") }
                     .onFailure { _userFeedbackMessage.emit("${game.appName}：系统未接受游戏模式请求：${it.message}") }
             } else {
