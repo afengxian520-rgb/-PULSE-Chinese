@@ -2,6 +2,8 @@
 """Final 7.3 hardening: only package-scoped game performance writes may be enabled."""
 from pathlib import Path
 import argparse
+import subprocess
+import sys
 
 p=argparse.ArgumentParser()
 p.add_argument("project_dir",type=Path)
@@ -379,8 +381,19 @@ elif "已在恢复写入前取消过期请求" not in s:
 
 core.write_text(s,encoding="utf-8")
 
-# Replace the whole quick-performance section with a game-only information panel.
+# Restore the last known-complete dashboard source before editing one bounded section.
+reference_dashboard = Path(__file__).resolve().parent / "references" / "DashboardScreen_full_baseline.kt"
+if not reference_dashboard.is_file():
+    raise SystemExit("Complete DashboardScreen reference is missing")
+dashboard.write_text(reference_dashboard.read_text(encoding="utf-8"), encoding="utf-8")
+# Re-run the idempotent Chinese-label sweep after restoring the reference source.
+sweep_script = Path(__file__).resolve().parent / "patch_chinese_ui_sweep.py"
+subprocess.run([sys.executable, str(sweep_script), str(project)], check=True)
+
+# Replace only the quick-performance section; all subsequent Compose components remain intact.
 d=dashboard.read_text(encoding="utf-8")
+d=d.replace('text = "HyperBoost",', 'text = "XZ 模式 7.3",', 1)
+d=d.replace('"Thanks for supporting HyperBoost!"', '"感谢支持 XZ 模式！"')
 start=d.find("@Composable\nfun EasyEnableOptimizationSection(")
 if start<0: raise SystemExit("EasyEnableOptimizationSection start missing")
 next_comp=d.find("\n@Composable\nfun GamingTuningSection(",start)
@@ -438,6 +451,21 @@ new_body=''' {
     }
 }'''
 d=d[:start]+signature+new_body+d[next_comp]
+for required_component in [
+    "fun GamingTuningSection(",
+    "fun AdvancedTuningSection(",
+    "fun ActionTile(",
+    "fun EasyToggleCard(",
+    "fun ShizukuStatusBanner(",
+    "fun LiveTelemetrySection(",
+    "fun HudControlsCard(",
+    "fun GameLauncherSection(",
+    "private fun GameModeDialog(",
+    "fun CrosshairConfigDialog(",
+    "fun AdbGuideDialog("
+]:
+    if required_component not in d:
+        raise SystemExit("Dashboard component was lost during patch: " + required_component)
 dashboard.write_text(d,encoding="utf-8")
 
 # Improve chip page visual hierarchy and keep every visible title Chinese.
