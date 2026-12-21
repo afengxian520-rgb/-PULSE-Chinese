@@ -13,6 +13,9 @@ import android.provider.Settings
 import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
+import android.widget.VideoView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -45,6 +48,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -54,6 +59,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -72,71 +80,94 @@ import java.io.File
  * Configures edge-to-edge Compose container, binds permissions, and launches the dashboard.
  */
 @Composable
-private fun HyperBoostStartupScreen() {
-    val transition = rememberInfiniteTransition(label = "hyperboost_logo_pulse")
-    val scale by transition.animateFloat(
-        initialValue = 0.965f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hyperboost_logo_scale"
-    )
-    val glowAlpha by transition.animateFloat(
-        initialValue = 0.72f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 720, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "hyperboost_logo_glow"
-    )
+private fun HyperBoostStartupScreen(onFinished: () -> Unit) {
+    val latestOnFinished by androidx.compose.runtime.rememberUpdatedState(onFinished)
+    val activity = androidx.compose.ui.platform.LocalContext.current as? ComponentActivity
+    var completed by rememberSaveable { mutableStateOf(false) }
+    var videoView by remember { mutableStateOf<VideoView?>(null) }
+    var isPrepared by remember { mutableStateOf(false) }
+    var shouldResume by remember { mutableStateOf(false) }
+
+    // A local startup video must not continue playing audio after the user leaves the app.
+    DisposableEffect(activity) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_STOP -> {
+                    videoView?.let { playerView ->
+                        if (playerView.isPlaying) {
+                            playerView.pause()
+                            shouldResume = true
+                        }
+                    }
+                }
+                Lifecycle.Event.ON_START -> {
+                    if (shouldResume && isPrepared && !completed) {
+                        videoView?.start()
+                        shouldResume = false
+                    }
+                }
+                else -> Unit
+            }
+        }
+        activity?.lifecycle?.addObserver(observer)
+        onDispose {
+            activity?.lifecycle?.removeObserver(observer)
+            videoView?.stopPlayback()
+            videoView = null
+            isPrepared = false
+            shouldResume = false
+        }
+    }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF000004)),
+            .background(Color.Black),
         contentAlignment = Alignment.Center
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Image(
-                painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_logo_start),
-                contentDescription = "XZ 模式",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .width(176.dp)
-                    .height(176.dp)
-                    .graphicsLayer {
-                        scaleX = scale
-                        scaleY = scale
-                        alpha = glowAlpha
+        AndroidView(
+            modifier = Modifier
+                .fillMaxHeight()
+                .aspectRatio(878f / 1920f),
+            factory = { context ->
+                VideoView(context).apply {
+                    videoView = this
+                    setVideoURI(
+                        Uri.parse("android.resource://${context.packageName}/${com.hyperboost.engine.R.raw.xz_startup}")
+                    )
+                    setOnCompletionListener {
+                        if (!completed) {
+                            completed = true
+                            latestOnFinished()
+                        }
                     }
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                text = "XZ 模式",
-                color = Color(0xFFEAFBFF),
-                fontSize = 23.sp,
-                fontWeight = FontWeight.Black,
-                letterSpacing = 2.4.sp
-            )
-            Text(
-                text = "游戏性能与设备优化",
-                color = Color(0xFF75DFF5),
-                style = MaterialTheme.typography.labelSmall,
-                letterSpacing = 1.2.sp
-            )
-            Spacer(Modifier.height(28.dp))
-            LinearProgressIndicator(
-                modifier = Modifier.width(112.dp).height(3.dp),
-                color = Color(0xFF35DDF6),
-                trackColor = Color(0xFF173148)
-            )
-        }
+                    setOnErrorListener { _, _, _ ->
+                        if (!completed) {
+                            completed = true
+                            latestOnFinished()
+                        }
+                        true
+                    }
+                    setOnPreparedListener { player ->
+                        isPrepared = true
+                        player.isLooping = false
+                        val activityStarted = activity?.lifecycle?.currentState
+                            ?.isAtLeast(Lifecycle.State.STARTED) ?: true
+                        if (activityStarted && !completed) {
+                            start()
+                        } else {
+                            shouldResume = true
+                        }
+                    }
+                }
+            },
+            onRelease = { releasedView ->
+                if (videoView === releasedView) videoView = null
+                releasedView.stopPlayback()
+                isPrepared = false
+                shouldResume = false
+            }
+        )
     }
 }
 
@@ -166,19 +197,13 @@ class MainActivity : ComponentActivity() {
         setContent {
             HyperBoostTheme {
                 var showStartup by rememberSaveable { mutableStateOf(savedInstanceState == null) }
-                LaunchedEffect(Unit) {
-                    if (showStartup) {
-                        delay(900L)
-                        showStartup = false
-                    }
-                }
                 Crossfade(
                     targetState = showStartup,
                     animationSpec = tween(durationMillis = 260),
-                    label = "hyperboost_startup_transition"
+                    label = "xz_original_video_startup_transition"
                 ) { showIntro ->
                     if (showIntro) {
-                        HyperBoostStartupScreen()
+                        HyperBoostStartupScreen(onFinished = { showStartup = false })
                     } else {
                         DashboardScreen(
                             viewModel = viewModel,
