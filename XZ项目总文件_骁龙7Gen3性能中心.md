@@ -838,3 +838,39 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - GitHub Actions 当前构建：Run ID 50975771294，状态需以链接中的实时结果为准：https://github.com/afengxian520-rgb/-PULSE-Chinese/actions/runs/50975771294
 - 在此 Run 完成前，不得声称 Kotlin 编译、单元测试或 APK 上传已通过。
 - Android 17 实机安装、顶部导航实际尺寸、启动视频完整播放、游戏启动与视频 App 花屏回归仍待用户设备验收。
+
+
+## 12.14 顶部导航 / AI 实验室版 7.3 已通过 CI 构建（2026-12-22）
+
+### 最终 CI
+
+- 主分支源码提交：`a37239cb7eb1b77875a84019d7642409dd1b449b`。
+- GitHub Actions Run ID：`50975771294`，结论：**success**。
+- 构建记录：https://github.com/afengxian520-rgb/-PULSE-Chinese/actions/runs/50975771294
+- Gradle：`BUILD SUCCESSFUL in 3m 7s`。
+- `compileDebugKotlin`、`testDebugUnitTest`、`assembleDebug` 均通过。
+- 横屏资源应用、启动视频解码/转码、资源写入、源码归档、APK 包身份校验、APK 内视频分辨率与 SHA 校验、artifact 上传均通过。
+- applicationId=`com.aistudio.hyperboost.mkvxyz`；versionCode=`100075`；versionName=`7.3`。
+- Artifact：`XZ-Mode-7.3-Landscape-debug-APK`；ID=`17511474507`；Artifact ZIP SHA-256=`d323ac9232ebf9550cd6d3e132512d8174091639b14af347f50a811696cdd080`。
+
+### APK 与启动视频
+
+- APK 文件：`XZ-Mode-7.3-Landscape-debug.apk`；大小 32,348,994 bytes；SHA-256：`86e0d412f759ac65885a0a084cd791cb986b39d62f85f412581a5b5a37f06e4b`。
+- APK 内视频从 APK 抽取后本地复核：H.264 + AAC，1920×878，60fps，约 3.343 秒。
+- 最终 APK 内启动视频 SHA-256：`79170f18a490cac7aceb0365dfbab1a7209c30008eee04f8f44398f24f696a85`；与 CI 计算值一致。
+- 原始用户 MP4 为 878×1920 竖版内容；本版在构建时裁去原录屏底部导航区域、旋转为横向并转码成 1920×878。使用的是用户提供视频的内容派生版，不是字节级原始 MP4 原样嵌入。
+- 当前安装包是 debug APK，不是签名 release 包。
+
+### 本轮 UI / AI 实验室内容
+
+- 左侧竖栏已从横屏布局移除；页面导航搬至顶部横向导航。
+- 首页增加短屏 compact 布局，缩短顶部、快捷行和功能卡片，卡片标题单行省略；游戏展示区域占用剩余空间。
+- AI 实验室加入三角洲行动三项未来方案卡片：AI 实时听脚步并预测动向、AI 实时接管、识别对方可见装备/武器。所有卡片明确标记暂未实现，不会采集音频、自动接管游戏或执行识别。
+- AI 模拟帧率只接入方案说明卡片，标记未启用。真实实现必须先有前台白名单游戏帧时间采样、瓶颈诊断和系统支持的 package 性能提示；真正插帧还需要游戏/系统/GPU 驱动支持。不能从游戏外部凭空制造真实渲染帧。
+- 本轮未改写全局 CPU/GPU 频率、温控、SurfaceFlinger/Vulkan 或后台进程限制机制。
+
+### 尚待用户实机验收
+
+- **目前仅证明 CI 构建、测试和 APK 内资源通过；尚未在用户 Android 17 手机上安装运行。**
+- 顶部导航实际尺寸、主页是否完全不裁切、启动视频播放和系统栏恢复、游戏启动和视频应用无花屏仍需要真实设备验证。
+- 本轮没有实测 FPS、1% Low、温度或功耗 A/B 数据，不能声称性能已经提升。
