@@ -31,6 +31,7 @@ on:
       - 'scripts/patch_7_3_isolation_tests.py'
       - 'scripts/references/**'
       - 'assets/xz-landscape-patch.py.gz.b64.part*'
+      - 'assets/xz-landscape-patch-v2.py.gz.b64.part*'
       - 'assets/xz-startup-video.gz.b64.part*'
       - 'assets/xz-dashboard-refinement.py.gz.b64.part*'
       - '.github/workflows/hyperboost-build.yml'
@@ -300,7 +301,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/xz-landscape-assets"
-          cat assets/xz-landscape-patch.py.gz.b64.part* > "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64"
+          cat assets/xz-landscape-patch-v2.py.gz.b64.part* > "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64"
           base64 --decode "$RUNNER_TEMP/xz-landscape-patch.py.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/patch_landscape_game_launcher.py"
           cat assets/xz-startup-video.gz.b64.part* > "$RUNNER_TEMP/xz-startup-video.gz.b64"
           base64 --decode "$RUNNER_TEMP/xz-startup-video.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/xz-startup-portrait.mp4"
