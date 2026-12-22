@@ -898,12 +898,17 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - 第一次 UI 重设计编译失败原因：两个被替换函数重复保留/插入 `@Composable` 注解，Kotlin 报 “This annotation is not repeatable”。已从补丁模板移除重复注解，并在本地重新应用验证。
 - 第二次构建的 gzip 错误原因：单个 base64 压缩补丁文件上传内容不完整，gzip CRC 检查失败。已拆分为 6 个有序分片；本地拼接结果与原文件逐字节相同，并通过 gzip -t CRC 检查。CI 改为拼接分片后再解码。
 - 最新源码修正提交：`2fa0a29744e675b19386aabdc5b1fdf6fff34042`。
-- 最新 GitHub Actions Run：`50979596007`。步骤 31（横屏启动视频和 UI 补丁）以及步骤 32/33（源码归档、源码导出）已通过；步骤 34（Gradle 单元测试与 APK 组装）尚在运行；步骤 35/36（APK 身份/视频验证与上传）尚未运行。
+- 最新 GitHub Actions Run：`50979596007`，最终结论 **success**。步骤 31–36 全部成功。
+- Gradle：`BUILD SUCCESSFUL in 3m 12s`；`compileDebugKotlin`、`testDebugUnitTest`、`assembleDebug` 均通过。
+- CI 核验包名 `com.aistudio.hyperboost.mkvxyz`，versionCode `100076`，versionName `7.3`。
+- Artifact ID：`17514397057`；Artifact ZIP SHA-256：`1d08454f2b0ac77a78bcc043d89877dda289f8f3aede9177dc8123d7466b8c47`。
+- 下载并本地复核 APK：`XZ-Mode-7.3-Landscape-debug.apk`，32,357,250 bytes，SHA-256 `ac096c86d64f3d05345486e724a483cc2285421772c28ea7252a94ffdcd57347`。
+- 从最终 APK 提取启动视频，本地复核 H.264，1920×878，60fps；SHA-256 `94a279dd7447e6b59362fbd4e88a3ed37b46c19a50d7bb73d516d462b0981c03`，与 CI 计算值一致。
 - 构建地址：https://github.com/afengxian520-rgb/-PULSE-Chinese/actions/runs/50979596007
 
 ### 当前验收边界
 
 - 已有 CI 日志证明本轮视频生成尺寸为 1920×878、60fps，视频资源/横屏主页补丁应用成功。
-- 本轮 APK 还没有完成 Kotlin 编译、单元测试、包内视频提取与上传，因此目前不能发新版 APK，也不能将旧版 100075 当作修复版。
+- 本轮 APK 已完成 Kotlin 编译、单元测试、包内视频提取校验和 artifact 上传；新版 versionCode 100076 已可交付。
 - Android 17 实机上的首页完整度、菜单交互、视频播放方向和游戏启动仍须安装后验收。
 - 性能方面本轮只改界面与启动视频，没有增加新的实际游戏 FPS 优化算法；仍无实机 A/B 证据证明 FPS 提升。
