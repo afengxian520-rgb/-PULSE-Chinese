@@ -34,6 +34,7 @@ on:
       - 'assets/xz-landscape-patch-v2.py.gz.b64.part*'
       - 'assets/xz-startup-video.gz.b64.part*'
       - 'assets/xz-dashboard-refinement.py.gz.b64.part*'
+      - 'assets/xz-compact-redesign.py.gz.b64'
       - '.github/workflows/hyperboost-build.yml'
   workflow_dispatch:
 
@@ -310,7 +311,7 @@ jobs:
             sudo apt-get update
             sudo apt-get install -y ffmpeg
           fi
-          ffmpeg -y -i "$RUNNER_TEMP/xz-startup-portrait.mp4" -vf 'crop=iw:ih-80:0:0,transpose=1,pad=1920:878:40:0:black,fps=60,format=yuv420p' -c:v libx264 -preset slow -crf 23 -profile:v high -level 4.2 -c:a aac -b:a 64k -movflags +faststart "$RUNNER_TEMP/xz-startup-verified.mp4"
+          ffmpeg -y -i "$RUNNER_TEMP/xz-startup-portrait.mp4" -vf 'crop=iw:ih-80:0:0,transpose=2,pad=1920:878:40:0:black,fps=60,format=yuv420p' -c:v libx264 -preset slow -crf 23 -profile:v high -level 4.2 -c:a aac -b:a 64k -movflags +faststart "$RUNNER_TEMP/xz-startup-verified.mp4"
           VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/xz-startup-verified.mp4")"
           test "$VIDEO_DIMENSIONS" = "1920x878"
           XZ_STARTUP_VIDEO_SHA256="$(sha256sum "$RUNNER_TEMP/xz-startup-verified.mp4" | awk '{print $1}')"
@@ -323,6 +324,9 @@ jobs:
           base64 --decode "$RUNNER_TEMP/xz-dashboard-refinement.gz.b64" | gzip --decompress --stdout > "$RUNNER_TEMP/patch_xz_topnav_ai_refinement.py"
           python3 -m py_compile "$RUNNER_TEMP/patch_xz_topnav_ai_refinement.py"
           python3 "$RUNNER_TEMP/patch_xz_topnav_ai_refinement.py" "$PROJECT_DIR"
+          base64 --decode assets/xz-compact-redesign.py.gz.b64 | gzip --decompress --stdout > "$RUNNER_TEMP/patch_xz_compact_redesign.py"
+          python3 -m py_compile "$RUNNER_TEMP/patch_xz_compact_redesign.py"
+          python3 "$RUNNER_TEMP/patch_xz_compact_redesign.py" "$PROJECT_DIR"
           test -s "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4"
           printf '%s  %s\n' "$XZ_STARTUP_VIDEO_SHA256" "$PROJECT_DIR/app/src/main/res/raw/xz_startup.mp4" | sha256sum --check -
 
@@ -400,7 +404,7 @@ jobs:
           test -x "$AAPT"
           BADGING="$("$AAPT" dump badging "$apk")"
           echo "$BADGING" | grep -F "package: name='com.aistudio.hyperboost.mkvxyz'"
-          echo "$BADGING" | grep -E "versionCode='100075'.*versionName='7.3'"
+          echo "$BADGING" | grep -E "versionCode='100076'.*versionName='7.3'"
           unzip -Z1 "$apk" | grep -Fx 'res/raw/xz_startup.mp4'
           unzip -p "$apk" res/raw/xz_startup.mp4 > "$RUNNER_TEMP/embedded-xz-startup.mp4"
           EMBEDDED_VIDEO_DIMENSIONS="$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height -of csv=s=x:p=0 "$RUNNER_TEMP/embedded-xz-startup.mp4")"
