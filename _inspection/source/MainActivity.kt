@@ -17,6 +17,8 @@ import android.widget.VideoView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.activity.ComponentActivity
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -88,6 +90,19 @@ private fun HyperBoostStartupScreen(onFinished: () -> Unit) {
     var isPrepared by remember { mutableStateOf(false) }
     var shouldResume by remember { mutableStateOf(false) }
 
+    // Hide system bars only while the intro video is on screen, then restore them.
+    DisposableEffect(activity?.window) {
+        val window = activity?.window
+        val controller = window?.let { WindowInsetsControllerCompat(it, it.decorView) }
+        val previousBehavior = controller?.systemBarsBehavior
+        controller?.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        controller?.hide(WindowInsetsCompat.Type.systemBars())
+        onDispose {
+            controller?.show(WindowInsetsCompat.Type.systemBars())
+            if (previousBehavior != null) controller.systemBarsBehavior = previousBehavior
+        }
+    }
+
     // A local startup video must not continue playing audio after the user leaves the app.
     DisposableEffect(activity) {
         val observer = LifecycleEventObserver { _, event ->
@@ -126,9 +141,7 @@ private fun HyperBoostStartupScreen(onFinished: () -> Unit) {
         contentAlignment = Alignment.Center
     ) {
         AndroidView(
-            modifier = Modifier
-                .fillMaxHeight()
-                .aspectRatio(878f / 1920f),
+            modifier = Modifier.fillMaxSize(),
             factory = { context ->
                 VideoView(context).apply {
                     videoView = this

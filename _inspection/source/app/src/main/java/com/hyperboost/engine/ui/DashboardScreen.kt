@@ -74,7 +74,8 @@ private enum class DashTab(val label: String, val icon: ImageVector) {
     Monitor("监控", Icons.Default.Monitor),
     Tools("工具", Icons.Default.Build),
     Games("游戏", Icons.Default.SportsEsports),
-    Snapdragon("骁龙 7 Gen 3", Icons.Default.Memory)
+    Snapdragon("骁龙 7 Gen 3", Icons.Default.Memory),
+    AiLab("AI 实验室", Icons.Default.Bolt)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -276,13 +277,10 @@ fun DashboardScreen(
         }
     ) { innerPadding ->
         if (isLandscape && showLandscapeHome) {
-            Row(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .background(Color(0xFF24170F))
+            Column(
+                modifier = Modifier.fillMaxSize().padding(innerPadding)
             ) {
-                LandscapeDashNavigationRail(
+                LandscapeTopNavigationBar(
                     isHome = true,
                     selectedTab = selectedTab,
                     onHomeClick = { showLandscapeHome = true },
@@ -296,15 +294,15 @@ fun DashboardScreen(
                     onOpenMonitor = { selectedTab = 1; showLandscapeHome = false },
                     onOpenTools = { selectedTab = 2; showLandscapeHome = false },
                     onOpenSnapdragon = { selectedTab = 4; showLandscapeHome = false },
-                    modifier = Modifier.weight(1f).fillMaxHeight()
+                    modifier = Modifier.weight(1f).fillMaxWidth()
                 )
             }
         } else {
-            Row(
+            Column(
                 modifier = Modifier.fillMaxSize().padding(innerPadding)
             ) {
                 if (isLandscape) {
-                    LandscapeDashNavigationRail(
+                    LandscapeTopNavigationBar(
                         isHome = false,
                         selectedTab = selectedTab,
                         onHomeClick = { showLandscapeHome = true },
@@ -312,8 +310,8 @@ fun DashboardScreen(
                     )
                 }
                 LazyColumn(
-                    modifier = (if (isLandscape) Modifier.weight(1f) else Modifier.fillMaxSize())
-                        .padding(horizontal = 16.dp),
+                    modifier = (if (isLandscape) Modifier.weight(1f).fillMaxWidth() else Modifier.fillMaxSize())
+                        .padding(horizontal = if (isLandscape) 18.dp else 16.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     contentPadding = PaddingValues(top = 6.dp, bottom = 28.dp)
                 ) {
@@ -472,6 +470,12 @@ fun DashboardScreen(
                             onSetPerformanceMode = { viewModel.setGameMode(it.packageName, "performance") },
                             onCompileAppProfile = { viewModel.compileGameShaders(it) }
                         )
+                    }
+                }
+
+                DashTab.AiLab -> {
+                    item(key = "ai_experiment_lab") {
+                        AiExperimentLabScreen()
                     }
                 }
             }
@@ -1945,82 +1949,87 @@ fun AdbGuideDialog(onDismiss: () -> Unit) {
         }
     )
 }
-// XZ_LANDSCAPE_LAUNCHER_V1
+// XZ_LANDSCAPE_TOP_NAV_AI_LAB_V2
 @Composable
-private fun LandscapeDashNavigationRail(
+private fun LandscapeTopNavigationBar(
     isHome: Boolean,
     selectedTab: Int,
     onHomeClick: () -> Unit,
     onTabClick: (Int) -> Unit
 ) {
-    Column(
+    val compact = LocalConfiguration.current.screenHeightDp < 430
+    Row(
         modifier = Modifier
-            .width(154.dp)
-            .fillMaxHeight()
+            .fillMaxWidth()
+            .height(if (compact) 48.dp else 56.dp)
             .background(Color(0xE8181A1F))
-            .padding(horizontal = 12.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+            .padding(horizontal = if (compact) 10.dp else 16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 6.dp, bottom = 10.dp),
+            modifier = Modifier.width(if (compact) 112.dp else 136.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Image(
                 painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
                 contentDescription = "XZ 模式图标",
-                modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp))
+                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp))
             )
-            Text("XZ 模式", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text(
+                "XZ 模式",
+                color = Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = if (compact) 14.sp else 16.sp,
+                maxLines = 1
+            )
         }
         Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .clickable(onClick = onHomeClick),
-            shape = RoundedCornerShape(14.dp),
-            color = if (isHome) Color(0xFF3C332B) else Color.Transparent
+            modifier = Modifier.height(if (compact) 34.dp else 38.dp).clickable(onClick = onHomeClick),
+            shape = RoundedCornerShape(12.dp),
+            color = if (isHome) Color(0xFF4A382B) else Color.Transparent
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 12.dp),
+                modifier = Modifier.padding(horizontal = if (compact) 9.dp else 12.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Icon(Icons.Default.Home, contentDescription = null, tint = if (isHome) Color(0xFFFFB46F) else TextMuted)
-                Text("游戏空间", color = if (isHome) Color.White else TextSecondary, fontWeight = if (isHome) FontWeight.SemiBold else FontWeight.Normal)
+                Icon(Icons.Default.Home, contentDescription = null, tint = if (isHome) Color(0xFFFFB46F) else TextMuted, modifier = Modifier.size(18.dp))
+                Text("游戏空间", color = if (isHome) Color.White else TextSecondary, fontSize = if (compact) 11.sp else 12.sp, maxLines = 1)
             }
         }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.08f), modifier = Modifier.padding(vertical = 5.dp))
-        DashTab.entries.forEachIndexed { index, tab ->
-            val selected = !isHome && selectedTab == index
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-                    .clickable { onTabClick(index) },
-                shape = RoundedCornerShape(14.dp),
-                color = if (selected) Color(0xFF242A32) else Color.Transparent
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Row(
+            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            DashTab.entries.forEachIndexed { index, tab ->
+                val selected = !isHome && selectedTab == index
+                Surface(
+                    modifier = Modifier.height(if (compact) 34.dp else 38.dp).clickable { onTabClick(index) },
+                    shape = RoundedCornerShape(12.dp),
+                    color = if (selected) Color(0xFF263A43) else Color.Transparent
                 ) {
-                    Icon(tab.icon, contentDescription = null, tint = if (selected) Color(0xFF8DDDA6) else TextMuted)
-                    Text(
-                        tab.label,
-                        color = if (selected) Color.White else TextSecondary,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = if (compact) 8.dp else 11.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(tab.icon, contentDescription = null, tint = if (selected) NeonCyan else TextMuted, modifier = Modifier.size(17.dp))
+                        Text(
+                            tab.label,
+                            color = if (selected) Color.White else TextSecondary,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            fontSize = if (compact) 10.sp else 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
-        Spacer(Modifier.weight(1f))
-        Text("版本 7.3", color = Color.White.copy(alpha = 0.35f), fontSize = 11.sp, modifier = Modifier.padding(start = 8.dp, bottom = 4.dp))
+        Text("7.3", color = Color.White.copy(alpha = 0.42f), fontSize = 10.sp, maxLines = 1)
     }
 }
 
@@ -2047,6 +2056,7 @@ private fun LandscapeGameLauncherScreen(
     val heroBitmap = remember(selectedGame?.packageName, selectedGame?.icon) {
         selectedGame?.icon?.toBitmap(640, 640)?.asImageBitmap()
     }
+    val compactLandscape = LocalConfiguration.current.screenHeightDp < 430
 
     Column(
         modifier = modifier
@@ -2056,16 +2066,16 @@ private fun LandscapeGameLauncherScreen(
                     listOf(Color(0xFF24170F), Color(0xFF33251F), Color(0xFF17191D))
                 )
             )
-            .padding(horizontal = 22.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(13.dp)
+            .padding(horizontal = if (compactLandscape) 14.dp else 20.dp, vertical = if (compactLandscape) 6.dp else 10.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 11.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().height(65.dp),
+            modifier = Modifier.fillMaxWidth().height(if (compactLandscape) 50.dp else 58.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Row(
-                modifier = Modifier.width(118.dp),
+                modifier = Modifier.width(if (compactLandscape) 104.dp else 118.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
@@ -2139,20 +2149,20 @@ private fun LandscapeGameLauncherScreen(
                 )
             )
             Box(
-                modifier = Modifier.size(42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)),
+                modifier = Modifier.size(if (compactLandscape) 36.dp else 42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
                     painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
                     contentDescription = "XZ 模式头像",
-                    modifier = Modifier.size(34.dp).clip(CircleShape)
+                    modifier = Modifier.size(if (compactLandscape) 29.dp else 34.dp).clip(CircleShape)
                 )
             }
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().height(98.dp),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier.fillMaxWidth().height(if (compactLandscape) 72.dp else 88.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 12.dp)
         ) {
             LandscapeFeatureCard(
                 modifier = Modifier.weight(1f),
@@ -2179,7 +2189,7 @@ private fun LandscapeGameLauncherScreen(
 
         Row(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 12.dp)
         ) {
             Box(
                 modifier = Modifier
@@ -2218,7 +2228,7 @@ private fun LandscapeGameLauncherScreen(
                         )
                 )
                 Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = 25.dp, vertical = 18.dp),
+                    modifier = Modifier.fillMaxSize().padding(horizontal = if (compactLandscape) 14.dp else 22.dp, vertical = if (compactLandscape) 8.dp else 14.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
@@ -2226,7 +2236,7 @@ private fun LandscapeGameLauncherScreen(
                         Text(
                             selectedGame?.appName ?: "还没有添加游戏",
                             color = Color.White,
-                            fontSize = 28.sp,
+                            fontSize = if (compactLandscape) 20.sp else 25.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -2318,8 +2328,8 @@ private fun LandscapeFeatureCard(
             horizontalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(title, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = Color.White, fontSize = if (LocalConfiguration.current.screenHeightDp < 430) 13.sp else 16.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(subtitle, color = Color.White.copy(alpha = 0.62f), fontSize = if (LocalConfiguration.current.screenHeightDp < 430) 9.sp else 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Icon(icon, contentDescription = null, tint = Color.White.copy(alpha = 0.46f), modifier = Modifier.size(30.dp))
         }
@@ -2351,5 +2361,125 @@ private fun LandscapeSideCard(
                 Text(subtitle, color = Color.White.copy(alpha = 0.58f), fontSize = 11.sp)
             }
         }
+    }
+}
+
+@Composable
+private fun AiExperimentLabScreen() {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text("AI 实验室", color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("三角洲行动 · 前瞻研究方案。下列功能当前均未实现，不会在后台采集游戏数据或接管操作。", color = TextMuted, fontSize = 12.sp)
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            AiResearchCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.Headphones,
+                title = "AI 实时听脚步 · 预测动向",
+                summary = "未来可研究",
+                details = "规划方向：在获得合规音频输入后，尝试识别脚步声线索并给出带置信度的方向提示。需要音频采集许可、游戏兼容性验证和专用识别模型；当前未接入。"
+            )
+            AiResearchCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.SportsEsports,
+                title = "AI 实时接管",
+                summary = "未来可研究",
+                details = "规划方向：仅在游戏明确提供自动化接口且规则允许的前提下研究辅助操作。涉及游戏输入控制、授权和反作弊兼容；当前没有控制代码，不会自动操作游戏。"
+            )
+            AiResearchCard(
+                modifier = Modifier.weight(1f),
+                icon = Icons.Default.Visibility,
+                title = "AI 判断对方装备 / 武器",
+                summary = "未来可研究",
+                details = "规划方向：对玩家明确提供或允许分析的画面做可见装备识别。需要视觉模型和大量标注数据；只能判断画面中可见的信息，不能推断遮挡或未显示的装备。当前未接入。"
+            )
+        }
+        AiFrameSimulationPlanCard()
+    }
+}
+
+@Composable
+private fun AiResearchCard(
+    modifier: Modifier = Modifier,
+    icon: ImageVector,
+    title: String,
+    summary: String,
+    details: String
+) {
+    Card(
+        modifier = modifier.heightIn(min = 150.dp),
+        shape = RoundedCornerShape(18.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2631)),
+        border = BorderStroke(1.dp, Color(0x224DD7F5))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                Icon(icon, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(20.dp))
+                Surface(color = Color(0x332DAA72), shape = RoundedCornerShape(50)) {
+                    Text("暂未实现", color = Color(0xFF86DDB2), fontSize = 9.sp, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                }
+            }
+            Text(title, color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(summary, color = Color(0xFFFFC17E), fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(details, color = TextSecondary, fontSize = 11.sp, lineHeight = 16.sp)
+        }
+    }
+}
+
+@Composable
+private fun AiFrameSimulationPlanCard() {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF202B36)),
+        border = BorderStroke(1.dp, Color(0x3357D9F2))
+    ) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Icon(Icons.Default.Speed, contentDescription = null, tint = NeonCyan, modifier = Modifier.size(25.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("AI 模拟帧率", color = TextPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("帧率稳定方案 · 目前仅接入规划说明", color = TextMuted, fontSize = 11.sp)
+                }
+                Surface(color = Color(0x334E9DD1), shape = RoundedCornerShape(50)) {
+                    Text("未启用", color = Color(0xFF9BCDF1), fontSize = 10.sp, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
+                }
+            }
+            Text(
+                "设计目标：当实时帧率低于本局稳定帧率基线时，先识别卡顿原因，再请求系统为当前白名单游戏提供合适的调度支持。",
+                color = TextSecondary,
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AiFrameStep(Modifier.weight(1f), "01", "监测帧时间", "计算滚动平均 FPS、1% Low 与卡顿幅度")
+                AiFrameStep(Modifier.weight(1f), "02", "分析瓶颈", "区分温控、CPU / GPU 负载和游戏限帧")
+                AiFrameStep(Modifier.weight(1f), "03", "请求支持", "仅对当前白名单前台游戏申请系统性能提示")
+            }
+            Text(
+                "重要限制：XZ 应用不能凭空补出游戏没有渲染的帧，也不能从另一个应用外部强制抬高真实 FPS。真正插帧需要游戏、系统或 GPU 厂商提供支持；本功能尚未实现，不会伪报帧率。",
+                color = Color(0xFFFFC17E),
+                fontSize = 11.sp,
+                lineHeight = 16.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun AiFrameStep(modifier: Modifier = Modifier, number: String, title: String, detail: String) {
+    Column(
+        modifier = modifier.clip(RoundedCornerShape(12.dp)).background(Color.White.copy(alpha = 0.045f)).padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(number, color = NeonCyan, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        Text(title, color = TextPrimary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Text(detail, color = TextMuted, fontSize = 10.sp, lineHeight = 14.sp)
     }
 }
