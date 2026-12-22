@@ -1952,7 +1952,6 @@ fun AdbGuideDialog(onDismiss: () -> Unit) {
 // XZ_LANDSCAPE_TOP_NAV_AI_LAB_V2
 @Composable
 // XZ_COMPACT_LAUNCHER_REDESIGN_V3
-@Composable
 private fun LandscapeTopNavigationBar(
     isHome: Boolean,
     selectedTab: Int,
@@ -2006,7 +2005,6 @@ private fun LandscapeTopNavigationBar(
 }
 
 
-@Composable
 @Composable
 private fun LandscapeGameLauncherScreen(
     games: List<MainViewModel.GameProfile>,
