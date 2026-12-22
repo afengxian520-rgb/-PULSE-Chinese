@@ -1951,88 +1951,62 @@ fun AdbGuideDialog(onDismiss: () -> Unit) {
 }
 // XZ_LANDSCAPE_TOP_NAV_AI_LAB_V2
 @Composable
+// XZ_COMPACT_LAUNCHER_REDESIGN_V3
+@Composable
 private fun LandscapeTopNavigationBar(
     isHome: Boolean,
     selectedTab: Int,
     onHomeClick: () -> Unit,
     onTabClick: (Int) -> Unit
 ) {
-    val compact = LocalConfiguration.current.screenHeightDp < 430
+    var menuExpanded by remember { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(if (compact) 48.dp else 56.dp)
-            .background(Color(0xE8181A1F))
-            .padding(horizontal = if (compact) 10.dp else 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
+            .height(42.dp)
+            .padding(horizontal = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            modifier = Modifier.width(if (compact) 112.dp else 136.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            Image(
-                painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
-                contentDescription = "XZ 模式图标",
-                modifier = Modifier.size(if (compact) 30.dp else 34.dp).clip(RoundedCornerShape(10.dp))
-            )
-            Text(
-                "XZ 模式",
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = if (compact) 14.sp else 16.sp,
-                maxLines = 1
-            )
-        }
-        Surface(
-            modifier = Modifier.height(if (compact) 34.dp else 38.dp).clickable(onClick = onHomeClick),
-            shape = RoundedCornerShape(12.dp),
-            color = if (isHome) Color(0xFF4A382B) else Color.Transparent
-        ) {
-            Row(
-                modifier = Modifier.padding(horizontal = if (compact) 9.dp else 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Icon(Icons.Default.Home, contentDescription = null, tint = if (isHome) Color(0xFFFFB46F) else TextMuted, modifier = Modifier.size(18.dp))
-                Text("游戏空间", color = if (isHome) Color.White else TextSecondary, fontSize = if (compact) 11.sp else 12.sp, maxLines = 1)
+        Image(
+            painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
+            contentDescription = "XZ 模式",
+            modifier = Modifier.size(28.dp).clip(RoundedCornerShape(8.dp))
+        )
+        Spacer(Modifier.width(9.dp))
+        Text("XZ 模式", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            if (isHome) "游戏空间" else DashTab.entries.getOrNull(selectedTab)?.label.orEmpty(),
+            color = Color.White.copy(alpha = 0.55f),
+            fontSize = 11.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Spacer(Modifier.weight(1f))
+        Box {
+            IconButton(onClick = { menuExpanded = true }, modifier = Modifier.size(38.dp)) {
+                Icon(Icons.Default.MoreVert, contentDescription = "打开功能菜单", tint = Color.White, modifier = Modifier.size(23.dp))
             }
-        }
-        Row(
-            modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            DashTab.entries.forEachIndexed { index, tab ->
-                val selected = !isHome && selectedTab == index
-                Surface(
-                    modifier = Modifier.height(if (compact) 34.dp else 38.dp).clickable { onTabClick(index) },
-                    shape = RoundedCornerShape(12.dp),
-                    color = if (selected) Color(0xFF263A43) else Color.Transparent
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = if (compact) 8.dp else 11.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(tab.icon, contentDescription = null, tint = if (selected) NeonCyan else TextMuted, modifier = Modifier.size(17.dp))
-                        Text(
-                            tab.label,
-                            color = if (selected) Color.White else TextSecondary,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            fontSize = if (compact) 10.sp else 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+            DropdownMenu(expanded = menuExpanded, onDismissRequest = { menuExpanded = false }) {
+                DropdownMenuItem(
+                    text = { Text("游戏空间") },
+                    leadingIcon = { Icon(Icons.Default.Home, contentDescription = null) },
+                    onClick = { menuExpanded = false; onHomeClick() }
+                )
+                DashTab.entries.forEachIndexed { index, tab ->
+                    DropdownMenuItem(
+                        text = { Text(tab.label) },
+                        leadingIcon = { Icon(tab.icon, contentDescription = null) },
+                        onClick = { menuExpanded = false; onTabClick(index) }
+                    )
                 }
             }
         }
-        Text("7.3", color = Color.White.copy(alpha = 0.42f), fontSize = 10.sp, maxLines = 1)
     }
 }
 
+
+@Composable
 @Composable
 private fun LandscapeGameLauncherScreen(
     games: List<MainViewModel.GameProfile>,
@@ -2047,266 +2021,149 @@ private fun LandscapeGameLauncherScreen(
     var selectedPackage by rememberSaveable { mutableStateOf<String?>(null) }
     var searchText by rememberSaveable { mutableStateOf("") }
     val visibleGames = remember(games, searchText) {
-        if (searchText.isBlank()) games
-        else games.filter { it.appName.contains(searchText.trim(), ignoreCase = true) }
+        if (searchText.isBlank()) games else games.filter { it.appName.contains(searchText.trim(), ignoreCase = true) }
     }
-    // When a search is active, never leave the launch button pointing at a hidden game.
-    val selectedGame = visibleGames.firstOrNull { it.packageName == selectedPackage }
-        ?: visibleGames.firstOrNull()
+    val selectedGame = visibleGames.firstOrNull { it.packageName == selectedPackage } ?: visibleGames.firstOrNull()
     val heroBitmap = remember(selectedGame?.packageName, selectedGame?.icon) {
-        selectedGame?.icon?.toBitmap(640, 640)?.asImageBitmap()
+        selectedGame?.icon?.toBitmap(960, 960)?.asImageBitmap()
     }
-    val compactLandscape = LocalConfiguration.current.screenHeightDp < 430
+    val compact = LocalConfiguration.current.screenHeightDp < 430
 
     Column(
-        modifier = modifier
-            .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    listOf(Color(0xFF24170F), Color(0xFF33251F), Color(0xFF17191D))
-                )
-            )
-            .padding(horizontal = if (compactLandscape) 14.dp else 20.dp, vertical = if (compactLandscape) 6.dp else 10.dp),
-        verticalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 11.dp)
+        modifier = modifier.fillMaxSize()
+            .background(Brush.linearGradient(listOf(Color(0xFF111820), Color(0xFF252C34), Color(0xFF17191D))))
+            .padding(horizontal = if (compact) 12.dp else 18.dp, vertical = if (compact) 5.dp else 8.dp),
+        verticalArrangement = Arrangement.spacedBy(if (compact) 7.dp else 10.dp)
     ) {
+        // A short game shelf replaces the old row of large navigation tiles.
         Row(
-            modifier = Modifier.fillMaxWidth().height(if (compactLandscape) 50.dp else 58.dp),
+            modifier = Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp)
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Row(
-                modifier = Modifier.width(if (compactLandscape) 104.dp else 118.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                        .clickable(onClick = onOpenGameManager),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.SportsEsports, contentDescription = "游戏管理", tint = Color.White, modifier = Modifier.size(29.dp))
-                }
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(17.dp))
-                        .background(Color.White.copy(alpha = 0.15f))
-                        .clickable(onClick = onOpenPerformance),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Default.GridView, contentDescription = "游戏设置", tint = Color.White, modifier = Modifier.size(27.dp))
-                }
-            }
             LazyRow(
                 modifier = Modifier.weight(1f),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 items(visibleGames, key = { it.packageName }) { game ->
-                    val bitmap = remember(game.packageName, game.icon) {
-                        game.icon?.toBitmap(128, 128)?.asImageBitmap()
-                    }
+                    val bitmap = remember(game.packageName, game.icon) { game.icon?.toBitmap(112, 112)?.asImageBitmap() }
                     Column(
-                        modifier = Modifier
-                            .width(66.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                        modifier = Modifier.width(if (compact) 42.dp else 50.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .clickable { selectedPackage = game.packageName }
-                            .background(if (selectedGame?.packageName == game.packageName) Color.White.copy(alpha = 0.16f) else Color.Transparent)
-                            .padding(horizontal = 5.dp, vertical = 3.dp),
+                            .background(if (selectedGame?.packageName == game.packageName) Color(0x334FD8F2) else Color.Transparent)
+                            .padding(2.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        if (bitmap != null) {
-                            Image(bitmap, contentDescription = game.appName, modifier = Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)))
-                        } else {
-                            Box(Modifier.size(42.dp).clip(RoundedCornerShape(11.dp)).background(Color.White.copy(alpha = 0.12f)), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color.White)
-                            }
+                        if (bitmap != null) Image(bitmap, contentDescription = game.appName, modifier = Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(9.dp)))
+                        else Box(Modifier.size(if (compact) 34.dp else 40.dp).clip(RoundedCornerShape(9.dp)).background(Color.White.copy(alpha = 0.10f)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Default.SportsEsports, contentDescription = null, tint = Color.White)
                         }
-                        Text(game.appName, color = Color.White.copy(alpha = 0.86f), fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }
-            OutlinedTextField(
-                value = searchText,
-                onValueChange = { searchText = it },
-                modifier = Modifier.width(220.dp),
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "搜索游戏", tint = Color.White.copy(alpha = 0.68f)) },
-                placeholder = { Text("搜索游戏", color = Color.White.copy(alpha = 0.48f), fontSize = 13.sp) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = Color.White,
-                    unfocusedTextColor = Color.White,
-                    focusedContainerColor = Color.White.copy(alpha = 0.10f),
-                    unfocusedContainerColor = Color.White.copy(alpha = 0.08f),
-                    focusedBorderColor = Color.White.copy(alpha = 0.35f),
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.12f),
-                    cursorColor = Color.White
-                )
-            )
-            Box(
-                modifier = Modifier.size(if (compactLandscape) 36.dp else 42.dp).clip(CircleShape).background(Color.Black.copy(alpha = 0.42f)),
-                contentAlignment = Alignment.Center
+            Surface(
+                modifier = Modifier.width(if (compact) 166.dp else 210.dp).height(if (compact) 42.dp else 46.dp),
+                shape = RoundedCornerShape(16.dp),
+                color = Color.White.copy(alpha = 0.07f),
+                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.11f))
             ) {
-                Image(
-                    painter = painterResource(id = com.hyperboost.engine.R.drawable.hyperboost_launcher_icon),
-                    contentDescription = "XZ 模式头像",
-                    modifier = Modifier.size(if (compactLandscape) 29.dp else 34.dp).clip(CircleShape)
-                )
+                Row(modifier = Modifier.fillMaxSize().padding(horizontal = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Default.Search, contentDescription = "搜索游戏", tint = Color.White.copy(alpha = 0.65f), modifier = Modifier.size(18.dp))
+                    Spacer(Modifier.width(8.dp))
+                    androidx.compose.foundation.text.BasicTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(color = Color.White, fontSize = 12.sp),
+                        cursorBrush = androidx.compose.ui.graphics.SolidColor(NeonCyan),
+                        decorationBox = { innerTextField ->
+                            Box {
+                                if (searchText.isEmpty()) Text("搜索游戏", color = Color.White.copy(alpha = 0.48f), fontSize = 12.sp)
+                                innerTextField()
+                            }
+                        }
+                    )
+                }
             }
         }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().height(if (compactLandscape) 72.dp else 88.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 12.dp)
+        // One uninterrupted hero surface gives the selected game most of the available space.
+        Box(
+            modifier = Modifier.fillMaxWidth().weight(1f)
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF334454), Color(0xFF252E37), Color(0xFF171D24))))
+                .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
         ) {
-            LandscapeFeatureCard(
-                modifier = Modifier.weight(1f),
-                title = "游戏设置",
-                subtitle = "性能调节与模式配置",
-                icon = Icons.Default.BarChart,
-                onClick = onOpenPerformance
-            )
-            LandscapeFeatureCard(
-                modifier = Modifier.weight(1f),
-                title = "游戏加速",
-                subtitle = "管理白名单与启动游戏",
-                icon = Icons.Default.RocketLaunch,
-                onClick = onOpenGameManager
-            )
-            LandscapeFeatureCard(
-                modifier = Modifier.weight(1.12f),
-                title = "实时监控与工具",
-                subtitle = "帧率、温度与游戏辅助",
-                icon = Icons.Default.Tune,
-                onClick = onOpenMonitor
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(if (compactLandscape) 8.dp else 12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .weight(1.72f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF615044), Color(0xFF302722), Color(0xFF202126))
-                        )
-                    )
-                    .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(26.dp))
+            if (heroBitmap != null) {
+                Image(heroBitmap, contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer(alpha = 0.46f))
+            }
+            Box(modifier = Modifier.fillMaxSize().background(
+                Brush.horizontalGradient(listOf(Color(0xF0111720), Color(0xA0111720), Color(0x33111720), Color(0xC0111720)))
+            ))
+            Row(
+                modifier = Modifier.fillMaxSize().padding(horizontal = if (compact) 18.dp else 28.dp, vertical = if (compact) 10.dp else 18.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                if (heroBitmap != null) {
-                    Image(
-                        bitmap = heroBitmap,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer(alpha = 0.48f)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 7.dp)) {
+                    Text("当前游戏", color = Color.White.copy(alpha = 0.66f), fontSize = 11.sp)
+                    Text(selectedGame?.appName ?: "还没有添加游戏", color = Color.White,
+                        fontSize = if (compact) 21.sp else 29.sp, fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(
+                        when {
+                            selectedGame == null -> "添加游戏后，可从这里直接启动。"
+                            selectedGame.isOptimized -> "XZ 游戏专属模式已加入白名单。"
+                            else -> "普通启动；加入白名单后才会应用游戏专属策略。"
+                        },
+                        color = Color.White.copy(alpha = 0.70f), fontSize = if (compact) 10.sp else 12.sp,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
                     )
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(
-                            Brush.horizontalGradient(
-                                listOf(
-                                    Color(0xF51A1410),
-                                    Color(0xB51A1410),
-                                    Color(0x531A1410),
-                                    Color(0xB51A1410)
-                                )
-                            )
-                        )
-                )
-                Row(
-                    modifier = Modifier.fillMaxSize().padding(horizontal = if (compactLandscape) 14.dp else 22.dp, vertical = if (compactLandscape) 8.dp else 14.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Button(
+                    onClick = { selectedGame?.let(onLaunchGame) ?: onOpenGameManager() },
+                    shape = RoundedCornerShape(17.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFE8A46D), contentColor = Color(0xFF21160F)),
+                    contentPadding = PaddingValues(horizontal = if (compact) 20.dp else 30.dp, vertical = if (compact) 12.dp else 17.dp)
                 ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                        Text("XZ 游戏空间 · 当前选中", color = Color.White.copy(alpha = 0.76f), fontSize = 12.sp)
-                        Text(
-                            selectedGame?.appName ?: "还没有添加游戏",
-                            color = Color.White,
-                            fontSize = if (compactLandscape) 20.sp else 25.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            when {
-                                selectedGame == null -> "前往游戏管理，添加你想启动的游戏。"
-                                selectedGame.isOptimized -> "已加入白名单 · 仅在该游戏处于前台时应用游戏级策略。"
-                                else -> "普通启动 · 加入白名单后才会启用游戏专属策略。"
-                            },
-                            color = Color.White.copy(alpha = 0.69f),
-                            fontSize = 12.sp,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (selectedGame != null) {
-                            Surface(
-                                shape = RoundedCornerShape(50),
-                                color = Color.White.copy(alpha = 0.14f),
-                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
-                            ) {
-                                Text(
-                                    if (selectedGame.isOptimized) "白名单已启用" else "普通启动模式",
-                                    color = Color.White.copy(alpha = 0.92f),
-                                    fontSize = 10.sp,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                )
-                            }
-                        }
-                    }
-                    Button(
-                        onClick = { selectedGame?.let(onLaunchGame) ?: onOpenGameManager() },
-                        enabled = true,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = Color(0xFFE7A36B),
-                            contentColor = Color(0xFF21160F),
-                            disabledContainerColor = Color.Gray.copy(alpha = 0.35f)
-                        ),
-                        contentPadding = PaddingValues(horizontal = 28.dp, vertical = 16.dp)
-                    ) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = null)
-                        Spacer(Modifier.width(7.dp))
-                        Text(if (selectedGame == null) "管理游戏" else "启动游戏", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
+                    Icon(Icons.Default.PlayArrow, contentDescription = null, modifier = Modifier.size(if (compact) 18.dp else 22.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(if (selectedGame == null) "添加游戏" else "启动游戏", fontSize = if (compact) 14.sp else 17.sp, fontWeight = FontWeight.Bold)
                 }
             }
+        }
 
-            Column(
-                modifier = Modifier.weight(0.92f).fillMaxHeight(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                LandscapeSideCard(
-                    modifier = Modifier.weight(1f),
-                    title = "骁龙 7 Gen 3",
-                    subtitle = "专属性能中心",
-                    icon = Icons.Default.Memory,
-                    onClick = onOpenSnapdragon
-                )
-                LandscapeSideCard(
-                    modifier = Modifier.weight(1f),
-                    title = "游戏工具",
-                    subtitle = "悬浮窗与辅助设置",
-                    icon = Icons.Default.SportsEsports,
-                    onClick = onOpenTools
-                )
-            }
+        // Compact quick actions are intentionally small; all remaining pages live in the overflow menu.
+        Row(modifier = Modifier.fillMaxWidth().height(if (compact) 48.dp else 56.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LauncherQuickAction(Modifier.weight(1f), Icons.Default.Tune, "性能", onOpenPerformance)
+            LauncherQuickAction(Modifier.weight(1f), Icons.Default.SportsEsports, "游戏管理", onOpenGameManager)
+            LauncherQuickAction(Modifier.weight(1f), Icons.Default.Monitor, "监控", onOpenMonitor)
+            LauncherQuickAction(Modifier.weight(1f), Icons.Default.Build, "工具", onOpenTools)
         }
     }
 }
+
+@Composable
+private fun LauncherQuickAction(modifier: Modifier = Modifier, icon: ImageVector, label: String, onClick: () -> Unit) {
+    Surface(
+        modifier = modifier.fillMaxHeight().clickable(onClick = onClick),
+        shape = RoundedCornerShape(14.dp),
+        color = Color.White.copy(alpha = 0.065f),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.075f))
+    ) {
+        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center) {
+            Icon(icon, contentDescription = null, tint = Color(0xFF9BCFE3), modifier = Modifier.size(17.dp))
+            Spacer(Modifier.width(6.dp))
+            Text(label, color = Color.White.copy(alpha = 0.88f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
 
 @Composable
 private fun LandscapeFeatureCard(
