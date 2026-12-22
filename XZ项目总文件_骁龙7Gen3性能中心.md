@@ -830,13 +830,12 @@ Run 为 cancelled、failure、仅 patch scripts 成功或仅源码导出成功�
 - 这些改变主要是提供受控的游戏级调度入口、减少全局改动副作用；ART 预编译主要影响应用启动/代码准备阶段，不等于游戏渲染 FPS 增加。
 - 目前没有 Android 17 实机的同场景 A/B 结果，因此不能声称平均 FPS、1% Low、温度或耗电已经提升。需要安装后固定游戏版本、场景、分辨率、画质和时长，对比平均 FPS、1% Low、P95/P99 帧时间、卡顿率、温度与功耗。
 
-### 本轮代码与构建状态（动态更新）
+### 本轮代码与构建状态（Run 完成前记录；最终结果见 12.14）
 
 - 横屏基础补丁脚本经 gzip/base64 分片入库，AI 实验室 / 顶部导航补丁也已分片入库；主分支提交包含：a37239cb7eb1b77875a84019d7642409dd1b449b。
 - 本地在 Run #94 成功构建源码基线上连续执行“横屏启动补丁 + 顶部导航/AI 实验室补丁”两次，均通过幂等检查；本地 ffprobe 确认嵌入资源为 1920×878，输出资源 SHA-256 与输入一致。
 - 本地 Gradle 无法下载 Gradle 9.3.1，错误为 UnknownHostException: services.gradle.org；因此本地没有完成 Kotlin 编译。
-- GitHub Actions 当前构建：Run ID 50975771294，状态需以链接中的实时结果为准：https://github.com/afengxian520-rgb/-PULSE-Chinese/actions/runs/50975771294
-- 在此 Run 完成前，不得声称 Kotlin 编译、单元测试或 APK 上传已通过。
+- 本节记录时 GitHub Actions Run ID 50975771294 正处于 Gradle 阶段；该次构建后续已成功完成，最终测试、APK 和视频校验结果见本文件 12.14。
 - Android 17 实机安装、顶部导航实际尺寸、启动视频完整播放、游戏启动与视频 App 花屏回归仍待用户设备验收。
 
 
